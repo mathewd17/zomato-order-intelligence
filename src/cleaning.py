@@ -108,3 +108,46 @@ def clean_orders(df):
 
 
     return df
+
+
+# Outlier function
+
+def flag_outliers(train, test):
+
+    # calculate quartiles using training data only
+    Q1 = train["order_value_inr"].quantile(0.25)
+    Q3 = train["order_value_inr"].quantile(0.75)
+
+    # calculate IQR
+    IQR = Q3 - Q1
+
+    # define outlier boundries
+    lower_bound = Q1 - 1.5 * IQR
+    upper_bound = Q3 + 1.5 * IQR
+
+    print(f"\nQ1: {Q1:.2f}")
+    print(f"Q3: {Q3:.2f}")
+    print(f"IQR: {IQR:.2f}")
+    print("Outlier boundries:")
+    print(f"Lower bound: {lower_bound:.2f}")
+    print(f"Upper bound: {upper_bound:.2f}")
+
+    # flag outliers in training datasets
+    train = train.copy()
+    train["is_value_outlier"] = (
+        (train["order_value_inr"] < lower_bound) |
+        (train["order_value_inr"] > upper_bound) 
+    ).astype(int)
+
+    # Flag outliers in testing data using training boundaries
+    test = test.copy()
+    test["is_value_outlier"] = (
+        (test["order_value_inr"] < lower_bound) |
+        (test["order_value_inr"] > upper_bound)
+    ).astype(int)
+
+    print("\nOutlier counts:")
+    print("Training:", train["is_value_outlier"].sum())
+    print("Testing:", test["is_value_outlier"].sum())
+
+    return train, test
