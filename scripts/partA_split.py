@@ -8,6 +8,7 @@ raw_df = pd.read_csv("data/orders.csv", keep_default_na=False, na_values=[""])
 # clean dataset
 cleaned_df = clean_orders(raw_df)
 
+
 # split dataset into train and test sets
 train_df, test_df = train_test_split(
     cleaned_df, test_size=0.2, 

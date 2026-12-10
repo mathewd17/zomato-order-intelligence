@@ -97,3 +97,110 @@ city_late_summary["late_delivery_percentage"] = (
 
 print("\nCity-wise late delivery summary:")
 print(city_late_summary.to_string(index=False))
+
+
+
+# NumPy implementation
+import numpy as np
+
+delivery_time = train_merged["delivery_time_min"].to_numpy()
+cities = train_merged["city"].to_numpy()
+weather = train_merged["weather"].to_numpy()
+
+late_mask = delivery_time > 60
+city_mask = cities == "Bengaluru"
+
+late_percentage = (
+    np.sum(late_mask & city_mask) /
+    np.sum(city_mask)
+) * 100
+
+print("Bengaluru late delivery percentage:", late_percentage.round(2), "%")
+
+
+unique_cities = np.unique(cities)
+
+for city in unique_cities:
+    city_mask = cities == city
+
+    late_percentage = (
+        np.sum(late_mask & city_mask) /
+        np.sum(city_mask)
+    ) * 100
+
+    print(f"{city}: {late_percentage:.2f}%")
+
+
+unique_weather = np.unique(weather)
+
+print("\nCities:", unique_cities)
+print("Weather conditions:", unique_weather)
+
+
+# Calculate average delivery time by city and weather
+eta_matrix = np.zeros((len(unique_cities), len(unique_weather)))
+
+for i, city in enumerate(unique_cities):
+    for j, condition in enumerate(unique_weather):
+
+        mask = (cities == city) & (weather == condition)
+
+        eta_matrix[i, j] = np.mean(delivery_time[mask])
+
+print("\nNumPy average delivery time matrix:")
+print(eta_matrix.round(2))
+
+
+
+# Generate an exact Pandas matrix for comparison
+pandas_eta_matrix = (
+    train_merged
+    .pivot_table(
+        index="city",
+        columns="weather",
+        values="delivery_time_min",
+        aggfunc="mean"
+    )
+    .reindex(index=unique_cities, columns=unique_weather)
+    .to_numpy()
+)
+
+# Compare Pandas and NumPy results
+assert np.allclose(
+    eta_matrix,
+    pandas_eta_matrix,
+    atol=1e-6
+)
+
+print("\nPandas and NumPy ETA matrices match!")
+
+
+
+# Skewness analysis
+for column in ["delivery_time_min", "order_value_inr"]:
+
+    original_skew = train_merged[column].skew()
+
+    log_skew = np.log1p(train_merged[column]).skew()
+
+    print(f"\n{column}")
+    print(f"Skewness before log: {original_skew:.4f}")
+    print(f"Skewness after log: {log_skew:.4f}")
+
+
+# Correlation analysis
+correlation = (
+    train_merged
+    .select_dtypes(include="number")
+    .corr()["delivery_time_min"]
+    .drop(["delivery_time_min", "is_late_delivery"])
+)
+
+top_3_correlations = correlation.abs().nlargest(3).index
+
+print("\nTop 3 correlations with delivery time:")
+
+for column in top_3_correlations:
+    print(f"{column}: {correlation[column]:.4f}")
+
+
