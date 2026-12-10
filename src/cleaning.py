@@ -151,3 +151,33 @@ def flag_outliers(train, test):
     print("Testing:", test["is_value_outlier"].sum())
 
     return train, test
+
+
+# Impute function for missing values
+
+def impute_train_test(train, test):
+
+    train = train.copy()
+    test = test.copy()
+
+    # Numerical columns: calculate median from training data
+    numeric_column = ["distance_km", "prep_time_min", "rider_load"]
+
+    for column in numeric_column:
+
+        median_value = train[column].median()
+
+        train[column] = train[column].fillna(median_value)
+        test[column] = test[column].fillna(median_value)
+
+        print(f"{column} median: {median_value:.2f}")
+
+    # Categorical columns: calculate mode from training data
+    weather_mode = train["weather"].mode()[0]
+
+    train["weather"] = train["weather"].fillna(weather_mode)
+    test["weather"] = test["weather"].fillna(weather_mode)
+
+    print(f"Weather mode: {weather_mode}")
+
+    return train, test
