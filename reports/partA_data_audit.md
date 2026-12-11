@@ -1,20 +1,60 @@
+## Cleaning-Step Audit Log
+
+The following table records the row count and total missing cells across `distance_km`, `prep_time_min`, `rider_load` and `weather` after each cleaning step.
+
+| Stage | Rows remaining | Missing cells |
+|---|---:|---:|
+| Raw dataset | 12,400 | 1,245 |
+| After cleaning step 1: Remove exact duplicates | 12,000 | 1,200 |
+| After cleaning step 2: Standardize strings and replace weather "NA" | 12,000 | 1,440 |
+| After cleaning step 3: Correct data types | 12,000 | 1,440 |
+| After cleaning step 4: Remove impossible records | 11,960 | 1,437 |
+| After outlier flagging (training) | 9,568 | 1,148 |
+| After outlier flagging (testing) | 2,392 | 289 |
+| After imputation (training) | 9,568 | 0 |
+| After imputation (testing) | 2,392 | 0 |
+
+**Outlier flagging:** Training data contained 124 outliers and testing data contained 30 outliers. The IQR boundaries were -589 and 2,059, calculated using training data only. Flagged rows were retained.
+
+**Imputation:** Training medians and weather mode were applied to both datasets. The resulting imputed datasets contained zero missing values in the four specified columns.
+
 # Data Quality Assessment
 
 | Dimension | Defect identified | Affected records | Cleaning action / Result |
-|---|---|---:|---|
-| Accuracy | Exact duplicate rows | 400 | Removed using `drop_duplicates()` |
-| Accuracy | Impossible records (zero items or negative distance) | 40 | Removed |
-| Accuracy | Invalid distances in cleaned data | 0 | No invalid distances remained |
-| Accuracy | Invalid item counts in cleaned data | 0 | No invalid item counts remained |
-| Completeness | Missing distance values | 479 | Imputed using training median |
-| Completeness | Missing preparation time values | 360 | Imputed using training median |
-| Completeness | Missing rider load values | 359 | Imputed using training median |
-| Completeness | Missing weather values | 239 | Imputed using training mode |
-| Consistency | Bangalore and inconsistent city formatting | 76 Bangalore records, plus casing/whitespace variants | Standardized city names |
-| Consistency | Weather values represented as text "NA" | 240 after duplicate removal | Converted to actual missing values |
-| Timeliness | Orders outside expected date range | 0 | No timeliness defects found |
+|---|---|---|---|
+| Accuracy | Exact duplicates and impossible records (zero items or negative distance) | 400 duplicate rows; 40 impossible rows | Removed in cleaning steps 1 and 4 |
+| Completeness | Missing distance, preparation time, rider load and weather values; text "NA" values | 479 distance, 360 preparation time, 359 rider load and 239 weather missing values after cleaning; 240 text "NA" values converted | Replaced text "NA" with missing values in step 2; imputed using training statistics in task 4 |
+| Consistency | Bangalore spelling and inconsistent city formatting, two timestamp formats, order values stored as text | 76 Bangalore records plus casing/whitespace variants; two timestamp formats; order-value conversion applied | Standardized strings in step 2 and corrected types in step 3 |
+| Timeliness | Orders outside expected date range or in the future | 0 | No timeliness defects found |
 
 **Overall assessment:** The raw dataset contained duplicate records, inconsistent categorical values, missing values and impossible records. These were addressed through cleaning, standardization, validation and train-based imputation. The final cleaned dataset contains 11,960 records. The cleaned dataset retains missing values for the required train/test preprocessing workflow; the imputed datasets have no missing values in the four specified columns.
+
+## Exploratory Data Analysis
+
+### Skewness Analysis
+
+Skewness measures the asymmetry of a data distribution. A positive value indicates right skew, while a negative value indicates left skew.
+
+Log transformation using `np.log1p()` was applied to examine its effect on skewness.
+
+| Feature | Original Skewness | After Log Transformation |
+|---|---:|---:|
+| delivery_time_min | 0.7173 | -0.0730 |
+| order_value_inr | 10.5778 | 0.6741 |
+
+**Observation:** Log transformation significantly reduced the positive skewness of both features, particularly `order_value_inr`.
+
+### Correlation Analysis
+
+The three features with the highest absolute correlation with `delivery_time_min` are:
+
+| Feature | Correlation Coefficient |
+|---|---:|
+| distance_km | 0.7820 |
+| prep_time_min | 0.3703 |
+| avg_prep_min | 0.3310 |
+
+**Observation:** `distance_km` has the strongest positive correlation with delivery time, followed by `prep_time_min` and `avg_prep_min`.
 
 ## Hypothesis Test 1: Weather vs Delivery Time
 
@@ -36,7 +76,7 @@ Both groups showed evidence against normality.
 | Metric | Result |
 |---|---:|
 | U statistic | 5,216,525 |
-| P-value | Approximately 0 |
+| P-value | < 0.000001 |
 | Significance level | 0.05 |
 | Decision | Reject H₀ |
 
