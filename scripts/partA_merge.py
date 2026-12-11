@@ -204,3 +204,154 @@ for column in top_3_correlations:
     print(f"{column}: {correlation[column]:.4f}")
 
 
+
+
+# Hypothesis Tests
+
+from scipy.stats import shapiro, mannwhitneyu, kruskal, chi2_contingency
+
+# Hypothesis Test 1: Weather vs Delivery Time
+
+clear_group = train_merged.loc[
+    train_merged["weather"] == "clear",
+    "delivery_time_min"
+]
+
+rain_group = train_merged.loc[
+    train_merged["weather"] == "rain",
+    "delivery_time_min"
+]
+
+clear_sample = clear_group.sample(n=500, random_state=42)
+rain_sample = rain_group.sample(n=500, random_state=42)
+
+clear_stat, clear_p = shapiro(clear_sample)
+rain_stat, rain_p = shapiro(rain_sample)
+
+print("\nShapiro-Wilk Normality Test")
+print(f"Clear weather p-value: {clear_p:.6f}")
+print(f"Rain weather p-value: {rain_p:.6f}")
+
+alpha = 0.05
+
+if clear_p < alpha:
+    print("Clear group: Not normally distributed")
+else:
+    print("Clear group: No significant evidence against normality")
+
+if rain_p < alpha:
+    print("Rain group: Not normally distributed")
+else:
+    print("Rain group: No significant evidence against normality")
+
+
+# Mann-Whitney U test
+u_stat, p_value = mannwhitneyu(
+    clear_group,
+    rain_group,
+    alternative="two-sided"
+)
+
+print("\nMann-Whitney U Test")
+print(f"U statistic: {u_stat:.2f}")
+print(f"P-value: {p_value:.6f}")
+
+if p_value < 0.05:
+    print("Reject H0: Delivery-time distributions differ between clear and rain.")
+else:
+    print("Fail to reject H0: Insufficient evidence of a difference.")
+
+
+# Hypothesis Test 2: City vs Delivery Time
+
+cities = train_merged["city"].unique()
+
+print("\nShapiro-Wilk Normality Test by City")
+
+for city in cities:
+    city_data = train_merged.loc[
+        train_merged["city"] == city,
+        "delivery_time_min"
+    ]
+
+    sample = city_data.sample(n=500, random_state=42)
+
+    statistic, p_value = shapiro(sample)
+
+    print(f"{city}: p-value = {p_value:.6f}")
+
+
+city_groups = [
+    train_merged.loc[
+        train_merged["city"] == city,
+        "delivery_time_min"
+    ]
+    for city in cities
+]
+
+statistic, p_value = kruskal(*city_groups)
+
+print("\nKruskal-Wallis Test")
+print(f"H statistic: {statistic:.2f}")
+print(f"P-value: {p_value:.6f}")
+
+if p_value < 0.05:
+    print("Reject H0: At least one city has a different delivery-time distribution.")
+else:
+    print("Fail to reject H0: Insufficient evidence of a difference.")
+
+
+# Hypothesis Test 3: Payment Mode vs Cancellation
+
+# Create observed frequency table
+observed = pd.crosstab(
+    train_merged["payment_mode"],
+    train_merged["cancelled"]
+)
+
+# Perform Chi-square test
+chi2_stat, p_value, degrees_of_freedom, expected = (
+    chi2_contingency(observed)
+)
+
+# Display results
+print("\nObserved Frequencies")
+print(observed)
+
+print("\nExpected Frequencies")
+print(
+    pd.DataFrame(
+        expected,
+        index=observed.index,
+        columns=observed.columns
+    )
+)
+
+print("\nChi-square Test of Independence")
+print(f"Chi-square statistic: {chi2_stat:.4f}")
+print(f"Degrees of freedom: {degrees_of_freedom}")
+print(f"P-value: {p_value:.6f}")
+
+if p_value < 0.05:
+    print("Reject H0: Payment mode and cancellation are associated.")
+else:
+    print("Fail to reject H0: Insufficient evidence of an association.")
+
+
+# Hypothesis Test 4: Confidence Interval for Mean Delivery Time
+
+import math
+
+mean_eta = train_merged["delivery_time_min"].mean()
+std_eta = train_merged["delivery_time_min"].std()
+n = len(train_merged)
+
+margin_error = 1.96 * (std_eta / math.sqrt(n))
+
+lower_limit = mean_eta - margin_error
+upper_limit = mean_eta + margin_error
+
+print("\n95% Confidence Interval for Mean Delivery Time")
+print(f"Mean: {mean_eta:.2f}")
+print(f"Lower limit: {lower_limit:.2f}")
+print(f"Upper limit: {upper_limit:.2f}")
