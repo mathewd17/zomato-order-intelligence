@@ -56,3 +56,39 @@ These assumptions must be verified against actual serving-time data in a product
 | delivery_time_min | Excluded | Target variable |
 | cancelled | Excluded | Outcome unavailable at order placement |
 | refund_issued | Excluded | Outcome unavailable at order placement |
+
+### Linear Regression: Top Three Coefficients
+
+| Feature | Coefficient | Interpretation |
+|---|---:|---|
+| Heavy rain | +14.07 | Approximately 14.07 minutes higher than baseline weather |
+| Distance | +11.25 | Approximately 11.25 minutes higher per standard deviation |
+| Rain | +6.01 | Approximately 6.01 minutes higher than baseline weather |
+
+The model indicates that weather conditions and delivery distance are important predictors of delivery time. Heavy rain has a stronger positive association with delivery time than ordinary rain.
+
+### KNN Regression — Hyperparameter Tuning
+
+KNN Regression was evaluated using 5-fold cross-validation on the training dataset. Odd values of k from 3 to 31 were tested.
+
+| k | Mean CV RMSE (minutes) |
+|---:|---:|
+| 3 | 7.653 |
+| 5 | 7.238 |
+| 7 | 7.091 |
+| 9 | 7.012 |
+| 11 | 6.996 |
+| 13 | 6.979 |
+| 15 | 6.973 |
+| 17 | 6.971 |
+| 19 | 6.987 |
+| 21 | 6.997 |
+| 23 | 7.010 |
+| 25 | 7.028 |
+| 27 | 7.047 |
+| 29 | 7.065 |
+| 31 | 7.089 |
+
+**Best hyperparameter:** k = 17
+
+**Best mean CV RMSE:** 6.971 minutes.

@@ -8,6 +8,11 @@ from sklearn.linear_model import LinearRegression
 
 from src.features import build_features, create_preprocessor
 
+from sklearn.metrics import root_mean_squared_error
+from sklearn.model_selection import KFold, cross_val_score
+from sklearn.neighbors import KNeighborsRegressor
+
+
 # loading original training and testing datasets
 train = pd.read_csv('data/train.csv')
 test = pd.read_csv('data/test.csv')
@@ -109,3 +114,82 @@ print("Matrix Rank:", rank)
 print("Total Columns Including Intercept:", X_matrix.shape[1] + 1)
 
 
+
+# Evaluate training performance
+train_rmse = root_mean_squared_error(y_train, eta_pipeline.predict(X_train))
+
+print("\nLinear Regression Training RMSE:", round(train_rmse, 2))
+
+
+# Get feature names after preprocessing
+feature_names = eta_pipeline.named_steps["preprocessing"].get_feature_names_out()
+
+# Get Linear Regression coefficients
+coefficients = eta_pipeline.named_steps["model"].coef_
+
+# Create a DataFrame
+coef_df = pd.DataFrame({
+    "Feature": feature_names,
+    "Coefficient": coefficients
+})
+
+# Sort by absolute coefficient value
+coef_df["Absolute Coefficient"] = coef_df["Coefficient"].abs()
+
+top_3 = coef_df.sort_values(
+    by="Absolute Coefficient",
+    ascending=False
+).head(3)
+
+print("\nTop 3 Linear Regression Coefficients:")
+print(top_3[["Feature", "Coefficient"]].to_string(index=False))
+
+
+# KNN Regression: 5-fold cross-validation
+
+kf = KFold(
+    n_splits=5,
+    shuffle=True,
+    random_state=42
+)
+
+k_values = range(3, 32, 2)
+
+knn_results = []
+
+print()
+
+for k in k_values:
+
+    knn_pipeline = Pipeline([
+        (
+            "feature_engineering", 
+            FunctionTransformer(
+            build_features,
+            kw_args={"freq_counts": freq_counts},
+            validate=False
+            )
+        ),
+        (
+            "preprocessing", 
+            create_preprocessor(linear_model=False)
+            ),
+        (
+            "model", 
+            KNeighborsRegressor(n_neighbors=k)
+            )
+    ])
+
+    scores = cross_val_score(
+        knn_pipeline,
+        X_train,
+        y_train,
+        cv=kf,
+        scoring="neg_root_mean_squared_error"
+    )
+
+    mean_rmse = -scores.mean()
+
+    knn_results.append((k, mean_rmse))
+
+    print(f"k = {k}, Mean CV RMSE = {mean_rmse:.3f}")
