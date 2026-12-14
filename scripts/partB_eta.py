@@ -12,6 +12,9 @@ from sklearn.metrics import root_mean_squared_error
 from sklearn.model_selection import KFold, cross_val_score
 from sklearn.neighbors import KNeighborsRegressor
 
+from sklearn.linear_model import Ridge, Lasso, ElasticNet
+from sklearn.model_selection import GridSearchCV
+
 
 # loading original training and testing datasets
 train = pd.read_csv('data/train.csv')
@@ -193,3 +196,78 @@ for k in k_values:
     knn_results.append((k, mean_rmse))
 
     print(f"k = {k}, Mean CV RMSE = {mean_rmse:.3f}")
+
+
+# Ridge, Lasso and ElasticNet
+
+# Test 8 alpha values
+alpha_values = np.logspace(-3, 3, 8)
+
+def tune_model(model, model_name):
+
+    model_pipeline = Pipeline([
+        (
+            "feature_engineering",
+            FunctionTransformer(
+                build_features,
+                kw_args={"freq_counts": freq_counts},
+                validate=False
+            )
+        ),
+        (
+            "preprocessing",
+            create_preprocessor(linear_model=True)
+        ),
+        (
+            "model", model
+        )
+    ])
+
+    grid_search = GridSearchCV(
+        estimator= model_pipeline,
+        param_grid= {"model__alpha": alpha_values},
+        scoring= "neg_root_mean_squared_error",
+        cv= kf,
+        n_jobs= -1
+    )
+
+    grid_search.fit(X_train, y_train)
+
+    print(f"\n{model_name}")
+    print(f"Best alpha: {grid_search.best_params_["model__alpha"]}")
+    print(f"Best Mean CV RMSE: {round(-grid_search.best_score_, 4)}")
+
+    return grid_search
+
+# Tune all 3 models
+
+ridge_search = tune_model(
+    Ridge(), "Ridge Regression"
+)
+
+lasso_search = tune_model(
+    Lasso(max_iter=10000), "Lasso Regression"
+)
+
+elasticnet_search = tune_model(
+    ElasticNet(max_iter=10000, l1_ratio=0.5),
+    "ElasticNet Regression"
+)
+
+# Check which model lasso removed
+
+lasso_model = lasso_search.best_estimator_.named_steps["model"]
+
+feature_names = (
+    lasso_search.best_estimator_.named_steps["preprocessing"].get_feature_names_out()
+)
+
+zero_features = [
+    feature_names[i]
+    for i, coefficient in enumerate(lasso_model.coef_)
+    if coefficient == 0
+]
+
+print("\nLasso Features in Zero Coefficients:")
+print(zero_features)
+print("Total features removed:", len(zero_features))

@@ -92,3 +92,37 @@ KNN Regression was evaluated using 5-fold cross-validation on the training datas
 **Best hyperparameter:** k = 17
 
 **Best mean CV RMSE:** 6.971 minutes.
+
+## 3. Regularization Experiments
+
+Ridge, Lasso and ElasticNet were evaluated using 5-fold cross-validation. Eight alpha values between 0.001 and 1000 were tested on a logarithmic scale.
+
+| Model | Best Alpha | Mean CV RMSE |
+|---|---:|---:|
+| Ridge | 0.372759 | 4.7946 |
+| Lasso | 0.007197 | 4.7922 |
+| ElasticNet | 0.001 | 4.7945 |
+
+Lasso achieved the lowest mean CV RMSE of 4.7922 minutes, although the difference between the three models was negligible.
+
+### Lasso Feature Selection
+
+Lasso assigned zero coefficients to nine features:
+
+- items
+- is_value_outlier
+- price_tier
+- hour_sin
+- hour_cos
+- city_Mumbai
+- payment_mode_wallet
+- cuisine_Pizza
+- distance_band_medium
+
+These features were excluded from the fitted Lasso model's predictions at the selected alpha.
+
+### Ridge vs Lasso
+
+Ridge uses L2 regularization, which shrinks coefficients towards zero but generally retains all features. Lasso uses L1 regularization, which can set coefficients exactly to zero and perform feature selection.
+
+ElasticNet combines L1 and L2 regularization.
