@@ -218,3 +218,58 @@ A total of 32 configurations were recorded in `experiments/experiment_log.csv`:
 A SHA-256 hash of `data/train.csv` was recorded for every experiment to maintain dataset version consistency.
 
 Test metrics were intentionally left blank because the test dataset is reserved for final evaluation after model selection.
+
+## 7. Residual and Segment Analysis
+
+### Overall Test Performance
+
+The final XGBoost model achieved a test RMSE of **4.9732 minutes**.
+
+| Metric | Result |
+|---|---:|
+| Test RMSE | 4.9732 |
+| Residual Mean | 0.0047 |
+| Residual Standard Deviation | 4.9742 |
+
+The residual mean is close to zero, indicating that the model has very little overall systematic prediction bias.
+
+In business terms, a typical delivery-time estimate is off by approximately 5 minutes.
+
+### City-wise Error Analysis
+
+| City | Test Orders | RMSE |
+|---|---:|---:|
+| Bengaluru | 518 | 4.8378 |
+| Delhi | 450 | 4.6847 |
+| Hyderabad | 426 | 5.0226 |
+| Mumbai | 525 | 4.7220 |
+| Pune | 473 | 5.5765 |
+
+Pune has the highest RMSE at 5.5765 minutes, indicating that the model is least reliable for this city.
+
+### Distance-wise Error Analysis
+
+Distance was divided into three bands:
+
+- Short: 0–2 km
+- Medium: Above 2 km and up to 5 km
+- Long: Above 5 km
+
+| Distance Band | Test Orders | RMSE | Residual Std |
+|---|---:|---:|---:|
+| Short | 540 | 3.5636 | 3.5668 |
+| Medium | 1,075 | 4.0187 | 4.0206 |
+| Long | 686 | 5.0943 | 5.0980 |
+| Distance Missing | 91 | 13.7236 | 13.7989 |
+
+Orders with missing distance were excluded from the three distance bands and evaluated separately.
+
+The results show a widening pattern of prediction errors as delivery distance increases. RMSE rises from 3.56 minutes for short-distance orders to 5.09 minutes for long-distance orders.
+
+Orders with missing distance have substantially higher errors, with an RMSE of 13.72 minutes.
+
+### Business Implications and Model Limitations
+
+The model provides reasonably accurate estimates for orders with known delivery distances, particularly short-distance orders. Customer-facing estimates should communicate greater uncertainty for longer-distance orders and especially for orders with missing distance.
+
+The model is less reliable for orders with missing distance. Model also shows comparatively higher errors in Pune. Additionally, the model's overall performance does not guarantee equal accuracy across every city or distance segment, so segment-level monitoring is important.

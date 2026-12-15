@@ -671,3 +671,91 @@ experiment_log.to_csv(
 print("\nExperiment Log Created")
 print("Total experiments:", len(experiment_log))
 print("Unique data hashes:", experiment_log["data_version"].nunique())
+
+
+
+# Final Model Evaluation
+
+# Select the best XGBoost configuration
+final_eta_model = clone(xgb_search_pipeline)
+
+final_eta_model.set_params(
+    **xgb_random_search.best_params_
+)
+
+# Train on the complete training dataset
+final_eta_model.fit(X_train, y_train)
+
+# Predict on the untouched test dataset
+test_predictions = final_eta_model.predict(X_test)
+
+# Calculate residuals: actual - predicted
+residuals = y_test - test_predictions
+
+print("\nFinal XGBoost Test Evaluation")
+print("Test RMSE:", round(root_mean_squared_error(y_test, test_predictions), 4))
+
+print("Residual Mean:", round(residuals.mean(), 4))
+print("Residual Std:", round(residuals.std(), 4))
+
+
+
+# Segment-wise Error Analysis
+
+# Create evaluation dataframe
+evaluation_df = X_test[["city", "distance_km"]].copy()
+
+evaluation_df["actual"] = y_test
+evaluation_df["predicted"] = test_predictions
+evaluation_df["residual"] = residuals
+
+# Helper function for calculating metrics
+def calculate_metrics(group):
+    return pd.Series({
+        "count": len(group),
+        "RMSE": root_mean_squared_error(
+            group["actual"], group["predicted"]
+        ),
+        "Residual Std": group["residual"].std()
+    })
+
+
+# 1. City-wise RMSE
+city_results = evaluation_df.groupby("city").apply(
+    calculate_metrics,
+    include_groups=False
+)
+
+print("\nCity-wise Error Analysis")
+print(city_results.round(4))
+
+
+# 2. Distance bands
+evaluation_df["distance_band"] = pd.cut(
+    evaluation_df["distance_km"],
+    bins=[0, 2, 5, np.inf],
+    labels=["short", "medium", "long"],
+    include_lowest=True
+)
+
+# Calculate metrics for orders with known distance
+distance_results = evaluation_df.dropna(
+    subset=["distance_band"]
+    ).groupby(
+        "distance_band", observed=False
+    ).apply(
+        calculate_metrics,
+        include_groups=False
+)
+
+print("\nDistance-wise Error Analysis")
+print(distance_results.round(4))
+
+
+# 3. Missing distance orders
+missing_distance_results = calculate_metrics(
+    evaluation_df[evaluation_df["distance_km"].isna()]
+)
+
+print("\nDistance Missing")
+print(missing_distance_results.round(4))
