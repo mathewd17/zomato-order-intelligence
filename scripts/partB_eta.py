@@ -21,6 +21,12 @@ from sklearn.metrics import r2_score
 from sklearn.inspection import permutation_importance
 from xgboost import XGBRegressor
 
+from sklearn.model_selection import RandomizedSearchCV
+from sklearn.base import clone
+import hashlib
+import json
+from pathlib import Path
+
 # loading original training and testing datasets
 train = pd.read_csv('data/train.csv')
 test = pd.read_csv('data/test.csv')
@@ -437,3 +443,231 @@ print("Validation RMSE:", round(xgb_val_rmse, 4))
 
 rf_val_rmse = root_mean_squared_error(y_val, rf_val_predictions)
 print("\nRandom Forest Validation RMSE:", round(rf_val_rmse, 4))
+
+
+
+# Random Forest Grid Search
+
+rf_search_pipeline = Pipeline([
+    (
+        "feature_engineering",
+        FunctionTransformer(
+            build_features,
+            kw_args= {"freq_counts": freq_counts},
+            validate= False
+        )
+    ),
+    (
+        "preprocessing",
+        create_preprocessor(linear_model= False)
+    ),
+    (
+        "model",
+        RandomForestRegressor(
+            random_state= 42,
+            n_jobs= -1
+        )
+    )
+])
+
+rf_param_grid = {
+    "model__n_estimators": [100, 200],
+    "model__max_depth": [None, 15, 25],
+    "model__min_samples_leaf": [1, 5]
+}
+rf_grid_search = GridSearchCV(
+    estimator= rf_search_pipeline,
+    param_grid= rf_param_grid,
+    scoring= "neg_root_mean_squared_error",
+    cv= kf,
+    n_jobs= -1,
+    refit= False
+)
+
+rf_grid_search.fit(X_subtrain, y_subtrain)
+
+print("\nRandom Forest Grid Search")
+print("Best Parameters:", rf_grid_search.best_params_)
+print("Best Mean CV RMSE:", round(-rf_grid_search.best_score_, 4))
+print("Configurations Tested:", len(rf_grid_search.cv_results_["params"]))
+
+
+
+# Evaluate all Grid Search configurations on validation data
+
+rf_grid_results = []
+
+for i, params in enumerate(rf_grid_search.cv_results_["params"]):
+
+    candidate = clone(rf_search_pipeline)
+    candidate.set_params(**params)
+
+    candidate.fit(X_subtrain, y_subtrain)
+
+    predictions = candidate.predict(X_val)
+
+    val_rmse = root_mean_squared_error(y_val, predictions)
+
+    cv_rmse = -rf_grid_search.cv_results_["mean_test_score"][i]
+    cv_std = rf_grid_search.cv_results_["std_test_score"][i]
+
+    rf_grid_results.append({
+        "params": params,
+        "cv_rmse_mean": cv_rmse,
+        "cv_rmse_std": cv_std,
+        "val_rmse": val_rmse
+    })
+
+print("\nGrid Search Validation Results")
+
+for result in rf_grid_results:
+    print(
+        "CV RMSE:", round(result["cv_rmse_mean"], 4),
+        "| Validation RMSE:", round(result["val_rmse"], 4),
+        "| Parameters:", result["params"]
+    )
+
+
+# XGBoost Random Search
+
+xgb_search_pipeline = Pipeline([
+    (
+        "feature_engineering", 
+        FunctionTransformer(
+            build_features,
+            kw_args={"freq_counts": freq_counts},
+            validate=False
+        )
+    ),
+    (
+        "preprocessing", 
+        create_preprocessor(linear_model=False)
+    ),
+    (
+        "model", 
+        XGBRegressor(
+            objective="reg:squarederror",
+            eval_metric="rmse",
+            random_state=42,
+            n_jobs=1
+        )
+    )
+])
+
+xgb_param_distributions = {
+    "model__n_estimators": [100, 200, 300, 500, 700],
+    "model__max_depth": [3, 4, 5, 6, 8],
+    "model__learning_rate": [0.01, 0.03, 0.05, 0.1],
+    "model__subsample": [0.7, 0.8, 0.9, 1.0],
+    "model__colsample_bytree": [0.7, 0.8, 0.9, 1.0],
+    "model__min_child_weight": [1, 3, 5, 7]
+}
+
+# Run XGBoost Random Search
+
+xgb_random_search = RandomizedSearchCV(
+    estimator=xgb_search_pipeline,
+    param_distributions=xgb_param_distributions,
+    n_iter=20,
+    scoring="neg_root_mean_squared_error",
+    cv=kf,
+    random_state=42,
+    n_jobs=-1,
+    refit=False,
+    verbose=1
+)
+
+xgb_random_search.fit(X_subtrain, y_subtrain)
+
+print("\nXGBoost Random Search")
+print("Best Parameters:", xgb_random_search.best_params_)
+print("Best Mean CV RMSE:", round(-xgb_random_search.best_score_, 4))
+print("Configurations Tested:", len(xgb_random_search.cv_results_["params"]))
+
+
+# Evaluate XGBoost Random Search configurations on validation data
+
+xgb_random_results = []
+
+for i, params in enumerate(xgb_random_search.cv_results_["params"]):
+
+    candidate = clone(xgb_search_pipeline)
+    candidate.set_params(**params)
+
+    candidate.fit(X_subtrain, y_subtrain)
+
+    predictions = candidate.predict(X_val)
+
+    val_rmse = root_mean_squared_error(y_val, predictions)
+
+    cv_rmse = -xgb_random_search.cv_results_["mean_test_score"][i]
+    cv_std = xgb_random_search.cv_results_["std_test_score"][i]
+
+    xgb_random_results.append({
+        "params": params,
+        "cv_rmse_mean": cv_rmse,
+        "cv_rmse_std": cv_std,
+        "val_rmse": val_rmse
+    })
+
+print("\nXGBoost Random Search Validation Results")
+
+for result in xgb_random_results:
+    print(
+        "CV RMSE:", round(result["cv_rmse_mean"], 4),
+        "| Validation RMSE:", round(result["val_rmse"], 4),
+        "| Parameters:", result["params"]
+    )
+
+
+# Create Experiment Log
+
+# Generate SHA-256 hash of training data
+data_hash = hashlib.sha256(
+    Path("data/train.csv").read_bytes()
+).hexdigest()
+
+experiment_rows = []
+
+# Add Random Forest experiments
+for i, result in enumerate(rf_grid_results, start=1):
+    experiment_rows.append({
+        "run_id": f"RF_GRID_{i:02d}",
+        "model": "Random Forest",
+        "data_version": data_hash,
+        "params_json": json.dumps(result["params"], sort_keys=True),
+        "cv_rmse_mean": result["cv_rmse_mean"],
+        "cv_rmse_std": result["cv_rmse_std"],
+        "val_rmse": result["val_rmse"],
+        "test_rmse": None,
+        "test_mae": None,
+        "test_r2": None,
+        "notes": "Grid Search"
+    })
+
+# Add XGBoost experiments
+for i, result in enumerate(xgb_random_results, start=1):
+    experiment_rows.append({
+        "run_id": f"XGB_RANDOM_{i:02d}",
+        "model": "XGBoost",
+        "data_version": data_hash,
+        "params_json": json.dumps(result["params"], sort_keys=True),
+        "cv_rmse_mean": result["cv_rmse_mean"],
+        "cv_rmse_std": result["cv_rmse_std"],
+        "val_rmse": result["val_rmse"],
+        "test_rmse": None,
+        "test_mae": None,
+        "test_r2": None,
+        "notes": "Random Search"
+    })
+
+experiment_log = pd.DataFrame(experiment_rows)
+
+experiment_log.to_csv(
+    "experiments/experiment_log.csv",
+    index=False
+)
+
+print("\nExperiment Log Created")
+print("Total experiments:", len(experiment_log))
+print("Unique data hashes:", experiment_log["data_version"].nunique())

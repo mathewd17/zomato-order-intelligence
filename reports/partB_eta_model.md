@@ -164,3 +164,57 @@ XGBoost performed better on the validation dataset, achieving a higher R2 and lo
 
 XGBoost is the stronger candidate based on validation performance. Final model selection will be confirmed through subsequent evaluation.
 
+## 6. Hyperparameter Search and Experiment Tracking
+
+### Random Forest — Grid Search
+
+Grid Search was performed using 5-fold cross-validation across 12 parameter combinations.
+
+Parameters explored:
+- `n_estimators`: 100, 200
+- `max_depth`: None, 15, 25
+- `min_samples_leaf`: 1, 5
+
+Best cross-validation configuration:
+- `max_depth`: 15
+- `min_samples_leaf`: 1
+- `n_estimators`: 200
+- CV RMSE: 5.3700
+
+Best validation configuration:
+- `max_depth`: 15
+- `min_samples_leaf`: 5
+- `n_estimators`: 200
+- Validation RMSE: 5.2622
+
+### XGBoost — Random Search
+
+Randomized Search was performed using 5-fold cross-validation across 20 randomly sampled parameter combinations.
+
+Parameters explored:
+- `n_estimators`: 100, 200, 300, 500, 700
+- `max_depth`: 3, 4, 5, 6, 8
+- `learning_rate`: 0.01, 0.03, 0.05, 0.1
+- `subsample`: 0.7, 0.8, 0.9, 1.0
+- `colsample_bytree`: 0.7, 0.8, 0.9, 1.0
+- `min_child_weight`: 1, 3, 5, 7
+
+Best configuration:
+- `n_estimators`: 200
+- `max_depth`: 3
+- `learning_rate`: 0.1
+- `subsample`: 0.9
+- `colsample_bytree`: 0.9
+- `min_child_weight`: 3
+- CV RMSE: 4.9304
+- Validation RMSE: 4.9354
+
+### Experiment Tracking
+
+A total of 32 configurations were recorded in `experiments/experiment_log.csv`:
+- 12 Random Forest Grid Search experiments.
+- 20 XGBoost Random Search experiments.
+
+A SHA-256 hash of `data/train.csv` was recorded for every experiment to maintain dataset version consistency.
+
+Test metrics were intentionally left blank because the test dataset is reserved for final evaluation after model selection.
