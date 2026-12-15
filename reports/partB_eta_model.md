@@ -126,3 +126,41 @@ These features were excluded from the fitted Lasso model's predictions at the se
 Ridge uses L2 regularization, which shrinks coefficients towards zero but generally retains all features. Lasso uses L1 regularization, which can set coefficients exactly to zero and perform feature selection.
 
 ElasticNet combines L1 and L2 regularization.
+
+### Random Forest Feature Importance
+
+The top five features identified by both impurity-based and permutation importance were identical.
+
+| Feature | Impurity Importance | Permutation Importance |
+|---|---:|---:|
+| distance_km | 0.622830 | 1.042681 |
+| prep_time_min | 0.146397 | 0.212307 |
+| distance_rain_interaction | 0.056382 | 0.089859 |
+| rider_load | 0.028435 | 0.042135 |
+| peak_hour | 0.021393 | 0.038407 |
+
+Distance was the strongest predictor, followed by preparation time. The consistency between both importance methods provides additional confidence in these findings.
+
+Permutation importance measures the decrease in validation R² when a feature is randomly shuffled. It is not a percentage contribution.
+
+### XGBoost Regression
+
+XGBoost was trained with early stopping using the same validation split as Random Forest.
+
+| Metric | Result |
+|---|---:|
+| Best iteration | 119 |
+| Validation R2 | 0.8801 |
+| Validation RMSE | 4.9543 minutes |
+
+### Random Forest vs XGBoost
+
+| Metric | Random Forest | XGBoost |
+|---|---:|---:|
+| Validation R2 | 0.8642 | 0.8801 |
+| Validation RMSE | 5.2730 | 4.9543 |
+
+XGBoost performed better on the validation dataset, achieving a higher R2 and lower RMSE. Its best iteration was 119, determined through early stopping.
+
+XGBoost is the stronger candidate based on validation performance. Final model selection will be confirmed through subsequent evaluation.
+
