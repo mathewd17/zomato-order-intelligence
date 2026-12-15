@@ -8,7 +8,7 @@ from sklearn.linear_model import LinearRegression
 
 from src.features import build_features, create_preprocessor
 
-from sklearn.metrics import root_mean_squared_error
+from sklearn.metrics import root_mean_squared_error, r2_score, mean_absolute_error
 from sklearn.model_selection import KFold, cross_val_score
 from sklearn.neighbors import KNeighborsRegressor
 
@@ -17,7 +17,6 @@ from sklearn.model_selection import GridSearchCV
 
 from sklearn.model_selection import train_test_split
 from sklearn.ensemble import RandomForestRegressor
-from sklearn.metrics import r2_score
 from sklearn.inspection import permutation_importance
 from xgboost import XGBRegressor
 
@@ -26,6 +25,9 @@ from sklearn.base import clone
 import hashlib
 import json
 from pathlib import Path
+
+import joblib
+
 
 # loading original training and testing datasets
 train = pd.read_csv('data/train.csv')
@@ -759,3 +761,77 @@ missing_distance_results = calculate_metrics(
 
 print("\nDistance Missing")
 print(missing_distance_results.round(4))
+
+
+
+# Save and verify final ETA pipeline
+
+# Ensure models directory exists
+Path("models").mkdir(exist_ok=True)
+
+# Save the complete fitted pipeline
+model_path = Path("models/eta_pipeline.joblib")
+
+joblib.dump(final_eta_model, model_path, compress= 3)
+
+# Check file size
+file_size_mb = model_path.stat().st_size / (1024 * 1024)
+
+# Calculate SHA-256 hash
+model_hash = hashlib.sha256(model_path.read_bytes()).hexdigest()
+
+print("\nFinal ETA Model Artefact")
+print(f"File size: {round(file_size_mb, 2)}MB")
+print(f"SHA-256: {model_hash}")
+
+# Reload the saved pipeline
+loaded_model = joblib.load(model_path)
+
+# Test prediction on five test orders
+sample_predictions = loaded_model.predict(X_test.head(5))
+
+print("\nFive predictions from reloaded model:")
+print(sample_predictions)
+
+assert file_size_mb < 25, "Model exceeds 25 MB!"
+print("Model size check passed!")
+
+
+
+# Add FINAL row to experiment log
+
+best_xgb_result = next(
+    result for result in xgb_random_results if result["params"] == xgb_random_search.best_params_
+)
+
+test_rmse = root_mean_squared_error(y_test, test_predictions)
+test_mae = mean_absolute_error(y_test, test_predictions)
+test_r2 = r2_score(y_test, test_predictions)
+
+experiment_log.loc[len(experiment_log)] = {
+    "run_id": "FINAL",
+    "model": "XGBoost",
+    "data_version": data_hash,
+    "params_json": json.dumps(
+        xgb_random_search.best_params_, sort_keys=True
+    ),
+    "cv_rmse_mean": best_xgb_result["cv_rmse_mean"],
+    "cv_rmse_std": best_xgb_result["cv_rmse_std"],
+    "val_rmse": best_xgb_result["val_rmse"],
+    "test_rmse": test_rmse,
+    "test_mae": test_mae,
+    "test_r2": test_r2,
+    "notes": "Final selected model, fitted on full training data"
+}
+
+experiment_log.to_csv(
+    "experiments/experiment_log.csv",
+    index=False
+)
+
+print("\nFinal Experiment Log Verification")
+print("Total rows:", len(experiment_log))
+print("FINAL rows:", (experiment_log["run_id"] == "FINAL").sum())
+print("Test RMSE:", round(test_rmse, 4))
+print("Test MAE:", round(test_mae, 4))
+print("Test R2:", round(test_r2, 4))

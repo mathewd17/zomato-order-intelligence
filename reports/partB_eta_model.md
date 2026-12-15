@@ -30,7 +30,7 @@ The baseline predicts the mean delivery time calculated from the training datase
 
 The ETA model uses information assumed to be available when an order is placed.
 
-`prep_time_min` is included because represents the restaurant's historical average preparation time. It is treated as an estimated preparation duration rather than the actual time taken to prepare the current order.
+`prep_time_min` is included because it represents the restaurant's historical average preparation time. It is treated as an estimated preparation duration rather than the actual time taken to prepare the current order.
 
 `rider_load` is included under the assumption that current rider workload is available at order placement.
 
@@ -56,6 +56,22 @@ These assumptions must be verified against actual serving-time data in a product
 | delivery_time_min | Excluded | Target variable |
 | cancelled | Excluded | Outcome unavailable at order placement |
 | refund_issued | Excluded | Outcome unavailable at order placement |
+
+### Linear Model Design Matrix Rank Check
+
+The linear-family models use OneHotEncoder with
+`drop="first"` to avoid perfect multicollinearity
+between dummy variables and the intercept.
+
+| Measurement | Value |
+|---|---:|
+| Preprocessed feature columns | 32 |
+| Intercept column | 1 |
+| Total columns | 33 |
+| Calculated matrix rank | 33 |
+
+Since the matrix rank equals the total number of columns,
+the design matrix has full column rank.
 
 ### Linear Regression: Top Three Coefficients
 
@@ -127,6 +143,20 @@ Ridge uses L2 regularization, which shrinks coefficients towards zero but genera
 
 ElasticNet combines L1 and L2 regularization.
 
+### Random Forest: OOB vs Validation Performance
+
+The Random Forest model was evaluated using
+out-of-bag scoring and the fixed ETA validation set.
+
+| Evaluation Method | R² |
+|---|---:|
+| Out-of-Bag (OOB) R² | 0.8672 |
+| Validation R² | 0.8642 |
+
+The OOB and validation R² scores are very close,
+indicating consistent performance across these
+two evaluation methods.
+
 ### Random Forest Feature Importance
 
 The top five features identified by both impurity-based and permutation importance were identical.
@@ -139,7 +169,7 @@ The top five features identified by both impurity-based and permutation importan
 | rider_load | 0.028435 | 0.042135 |
 | peak_hour | 0.021393 | 0.038407 |
 
-Distance was the strongest predictor, followed by preparation time. The consistency between both importance methods provides additional confidence in these findings.
+Distance was the strongest predictor, followed by preparation time. The consistency between both importance methods provides additional confidence in these findings. Impurity-based importance can favour features with more possible split points, while permutation importance measures the effect of shuffling a feature on validation performance. Therefore, the two methods can produce different importance rankings.
 
 Permutation importance measures the decrease in validation R² when a feature is randomly shuffled. It is not a percentage contribution.
 
@@ -164,7 +194,7 @@ XGBoost performed better on the validation dataset, achieving a higher R2 and lo
 
 XGBoost is the stronger candidate based on validation performance. Final model selection will be confirmed through subsequent evaluation.
 
-## 6. Hyperparameter Search and Experiment Tracking
+## 4. Hyperparameter Search and Experiment Tracking
 
 ### Random Forest — Grid Search
 
@@ -219,7 +249,7 @@ A SHA-256 hash of `data/train.csv` was recorded for every experiment to maintain
 
 Test metrics were intentionally left blank because the test dataset is reserved for final evaluation after model selection.
 
-## 7. Residual and Segment Analysis
+## 5. Residual and Segment Analysis
 
 ### Overall Test Performance
 
@@ -273,3 +303,44 @@ Orders with missing distance have substantially higher errors, with an RMSE of 1
 The model provides reasonably accurate estimates for orders with known delivery distances, particularly short-distance orders. Customer-facing estimates should communicate greater uncertainty for longer-distance orders and especially for orders with missing distance.
 
 The model is less reliable for orders with missing distance. Model also shows comparatively higher errors in Pune. Additionally, the model's overall performance does not guarantee equal accuracy across every city or distance segment, so segment-level monitoring is important.
+
+## 6. Final Model Artefact
+
+The selected XGBoost pipeline was saved using joblib with compression enabled.
+
+| Property | Result |
+|---|---|
+| Artefact | `models/eta_pipeline.joblib` |
+| File size | 0.05 MB |
+| Maximum allowed size | 25 MB |
+| Size validation | Passed |
+| Serialization format | Joblib |
+| SHA-256 | `4b54e087251c09bec77049fa3143ffb9bd9b6dd0664be3432934253353a13857` |
+
+The saved pipeline was successfully reloaded using joblib and tested on five rows from `data/test.csv`.
+
+Sample predictions (minutes):
+
+- 49.8542
+- 56.0625
+- 58.5490
+- 33.7676
+- 57.4227
+
+The model size validation passed, and the reloaded pipeline successfully generated predictions.
+
+**Security:** Model files must only be loaded from trusted sources because loading an untrusted joblib file can execute malicious code.
+
+### Final Model Evaluation and Success Criterion
+
+The selected XGBoost model achieved the following results on the untouched test set:
+
+| Metric | Result |
+|---|---:|
+| Test RMSE | 4.9732 minutes |
+| Test MAE | 3.6042 minutes |
+| Test R² | 0.8863 |
+
+The baseline test RMSE was 14.75 minutes. The final model reduced RMSE by approximately 66.28%, exceeding the required 30% improvement.
+
+The final model results are recorded in the single `FINAL` row of `experiments/experiment_log.csv`.
