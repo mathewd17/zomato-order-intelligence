@@ -289,3 +289,69 @@ Pruned Decision Tree Rules:
 The main splitting features include distance, rider load, payment mode and order value.
 
 All terminal nodes in the extracted rules predict class 0 (not cancelled). The model nevertheless produces varying cancellation probabilities, allowing it to rank orders by risk and achieve a PR-AUC of 0.2132 despite not predicting any positive classes at the default 0.5 threshold.
+
+## 6. Threshold Tuning by Business Cost
+
+### Business Cost Definition
+
+The project defines the following costs:
+
+- False Negative (FN): INR 120 — an actual cancellation that was not flagged.
+- False Positive (FP): INR 15 — a successful order incorrectly flagged for intervention.
+
+The objective is to minimise the expected operational cost per 1,000 orders.
+
+### Out-of-Fold Predictions
+
+Out-of-fold (OOF) predicted probabilities were generated using stratified 5-fold cross-validation on the training dataset.
+
+Each training observation received a prediction from a model that had not been trained on that observation. These predictions were used for threshold selection without using the test set.
+
+A total of 9,568 OOF predictions were generated.
+
+### Threshold Selection
+
+Thresholds ranging from 0.05 to 0.95, in increments of 0.01, were evaluated.
+
+The cost was calculated using:
+
+Cost = (120 × FN + 15 × FP) / Number of Orders × 1000
+
+The threshold with the lowest estimated business cost was selected.
+
+| Metric | Result |
+|---|---:|
+| Selected threshold | 0.12 |
+| False Negatives | 323 |
+| False Positives | 1,061 |
+| Cost per 1,000 orders | INR 5,714.36 |
+
+### Test Set Evaluation
+
+The selected threshold was evaluated on the untouched test set and compared against the default threshold of 0.50.
+
+| Metric | Threshold 0.12 | Threshold 0.50 |
+|---|---:|---:|
+| True Negatives | 1,974 | 2,227 |
+| False Positives | 261 | 8 |
+| False Negatives | 72 | 144 |
+| True Positives | 85 | 13 |
+| Precision | 0.2457 | 0.6190 |
+| Recall | 0.5414 | 0.0828 |
+| Cost per 1,000 orders | INR 5,248.75 | INR 7,274.25 |
+
+### Business Interpretation
+
+Lowering the classification threshold from 0.50 to 0.12 increased recall from 8.28% to 54.14%, allowing the model to identify substantially more potential cancellations.
+
+This came at the expense of precision, which decreased from 61.90% to 24.57%, resulting in more false-positive alerts and additional intervention calls.
+
+However, the business cost decreased by INR 2,025.50 per 1,000 orders, approximately 27.85%, making 0.12 the more cost-effective operating threshold.
+
+### Saved Threshold
+
+The selected threshold and associated business costs were saved in:
+
+`models/cancel_threshold.json`
+
+The threshold was selected exclusively using training OOF predictions. The test set was used only for final evaluation.

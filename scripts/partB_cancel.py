@@ -1,4 +1,5 @@
 import pandas as pd
+import numpy as np
 
 from sklearn.dummy import DummyClassifier
 from sklearn.metrics import accuracy_score, roc_auc_score
@@ -10,13 +11,15 @@ from sklearn.preprocessing import FunctionTransformer
 from src.features import build_features, create_preprocessor
 from sklearn.metrics import confusion_matrix, precision_score, recall_score, f1_score, average_precision_score
 
-from sklearn.model_selection import StratifiedKFold, cross_validate
+from sklearn.model_selection import StratifiedKFold, cross_validate, cross_val_predict
 from sklearn.ensemble import RandomForestClassifier
 from imblearn.over_sampling import SMOTE
 from imblearn.pipeline import Pipeline as ImbPipeline
 from xgboost import XGBClassifier
 
 from sklearn.tree import DecisionTreeClassifier, export_text
+import json
+from pathlib import Path
 
 
 # load training and test dataset
@@ -539,3 +542,128 @@ print(pd.Series(tree_predictions).value_counts())
 print("\nPredicted probability range:")
 print("Minimum:", pruned_test_prob.min())
 print("Maximum:", pruned_test_prob.max())
+
+
+# Generate out-of-fold cancellation probabilities
+oof_probabilities = cross_val_predict(
+    pipeline_default,
+    X_train_clean,
+    y_train,
+    cv=cv_splits,
+    method="predict_proba",
+    n_jobs=-1
+)[:, 1]
+
+# Check the number of generated probabilities
+print(f"\nNumber of OOF predictions: {len(oof_probabilities)}")
+
+# Display the first five cancellation probabilities
+print(f"First five OOF probabilities: {oof_probabilities[:5]}")
+
+
+# Define the business costs
+FN_COST = 120  # Cost of missing an actual cancellation (INR)
+FP_COST = 15   # Cost of incorrectly flagging a successful order (INR)
+
+# Generate thresholds from 0.05 to 0.95 in increments of 0.01
+thresholds = np.round(np.arange(0.05, 0.951, 0.01), 2)
+
+cost_results = []
+
+# Evaluate each threshold
+for threshold in thresholds:
+
+    # Convert predicted probabilities into class predictions
+    # Probability >= threshold means the order is flagged
+    oof_predictions = (
+        oof_probabilities >= threshold
+    ).astype(int)
+
+    # Calculate false negatives and false positives
+    tn, fp, fn, tp = confusion_matrix(
+        y_train,
+        oof_predictions
+    ).ravel()
+
+    # Calculate total business cost
+    total_cost = (FN_COST * fn) + (FP_COST * fp)
+
+    # cost per 1000 orders
+    cost_per_1000 = (total_cost / len(y_train)) * 1000
+
+    cost_results.append({
+        "Threshold": threshold,
+        "False Negatives": fn,
+        "False Positives": fp,
+        "Cost per 1000 Orders": cost_per_1000
+    })
+
+# Convert results into a DataFrame
+cost_df = pd.DataFrame(cost_results)
+
+# Identify the threshold with the lowest business cost
+best_row = cost_df.loc[
+    cost_df["Cost per 1000 Orders"].idxmin()
+]
+
+print("\nOptimal Threshold Results:")
+print(best_row.round(2).to_string())
+
+print("\nFive Lowest-Cost Thresholds:")
+print(cost_df.nsmallest(5, "Cost per 1000 Orders").round(2).to_string(index=False))
+
+
+# Fit on the complete training dataset
+pipeline_default.fit(X_train_clean, y_train)
+
+test_probabilities = pipeline_default.predict_proba(X_test_clean)[:, 1]
+
+best_threshold = float(best_row["Threshold"])
+print(f"\nSelected threshold: {best_threshold}")
+
+# Compare the optimal threshold with the default threshold
+for threshold in [best_threshold, 0.5]:
+
+    test_predictions = (test_probabilities >= threshold).astype(int)
+
+    tn, fp, fn, tp = confusion_matrix(
+        y_test,
+        test_predictions
+    ).ravel()
+
+    precision = precision_score(y_test, test_predictions)
+    recall = recall_score(y_test, test_predictions)
+
+    # Calculate business cost
+    total_cost = (120 * fn) + (15 * fp)
+
+    # cost per 1,000 orders
+    cost_per_1000 = (total_cost / len(y_test)) * 1000
+
+    print(f"\nThreshold: {threshold}")
+    print("Confusion Matrix:")
+    print(confusion_matrix(y_test, test_predictions))
+    print(f"Precision: {round(precision, 4)}")
+    print(f"Recall: {round(recall, 4)}")
+    print(f"Cost per 1000 orders: {round(cost_per_1000, 2)}")
+
+
+# Create the models directory if it doesn't already exist
+models_dir = Path("models")
+models_dir.mkdir(parents=True, exist_ok=True)
+
+# Define the threshold configuration
+threshold_data = {
+    "model": "Logistic Regression",
+    "threshold": best_threshold,
+    "false_negative_cost_inr": 120,
+    "false_positive_cost_inr": 15
+}
+
+# Save the threshold configuration as JSON
+threshold_path = models_dir / "cancel_threshold.json"
+
+with open(threshold_path, "w") as file:
+    json.dump(threshold_data, file, indent=4)
+
+print("\nThreshold saved successfully!")

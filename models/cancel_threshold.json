@@ -1,0 +1,6 @@
+{
+    "model": "Logistic Regression",
+    "threshold": 0.12,
+    "false_negative_cost_inr": 120,
+    "false_positive_cost_inr": 15
+}
