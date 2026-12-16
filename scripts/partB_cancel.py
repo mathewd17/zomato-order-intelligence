@@ -10,6 +10,12 @@ from sklearn.preprocessing import FunctionTransformer
 from src.features import build_features, create_preprocessor
 from sklearn.metrics import confusion_matrix, precision_score, recall_score, f1_score
 
+from sklearn.model_selection import StratifiedKFold, cross_validate
+from sklearn.ensemble import RandomForestClassifier
+from imblearn.over_sampling import SMOTE
+from imblearn.pipeline import Pipeline as ImbPipeline
+from xgboost import XGBClassifier
+
 
 # load training and test dataset
 train = pd.read_csv("data/train.csv")
@@ -254,3 +260,140 @@ assert abs(balanced_manual_recall - balanced_recall) < 1e-10
 assert abs(balanced_manual_f1 - balanced_f1) < 1e-10
 
 print("All manual calculations match sklearn!")
+
+
+
+# creating stratified fold cross-validation
+cv = StratifiedKFold(
+    n_splits=5,
+    shuffle=True,
+    random_state=42
+)
+
+cv_splits = list(cv.split(X_train_clean, y_train))
+
+# Default Logistic Regression
+lr_default = LogisticRegression(max_iter= 1000)
+
+# Class-weighted Logistic Regression
+lr_balanced = LogisticRegression(
+    max_iter= 1000,
+    class_weight= "balanced"
+)
+
+# Logistic Regression with SMOTE
+lr_smote = ImbPipeline([
+    (
+        "feature_engineering",
+        FunctionTransformer(
+            build_features,
+            kw_args= {"freq_counts": freq_counts},
+            validate= False
+        )
+    ),
+    (
+        "preprocessing",
+        create_preprocessor(linear_model= True)
+    ),
+    (
+        "smote",
+        SMOTE(random_state= 42)
+    ),
+    (
+        "model",
+        LogisticRegression(max_iter= 1000)
+    ) 
+])
+
+# Random Forest with class weights
+rf_balanced = RandomForestClassifier(
+    n_estimators= 200,
+    class_weight= "balanced",
+    random_state= 42,
+    n_jobs= -1
+)
+
+# XGBoost with class weights
+scale_pos_weight = (y_train == 0).sum() / (y_train ==1).sum()
+
+xgb_balanced = XGBClassifier(
+    n_estimators= 200,
+    max_depth= 4,
+    learning_rate=0.05,
+    scale_pos_weight=scale_pos_weight,
+    eval_metric="logloss",
+    random_state=42,
+    n_jobs=-1
+)
+
+# reusable pipeline function
+
+def create_model_pipeline(model):
+    return Pipeline([
+        (
+            "feature_engineering",
+            FunctionTransformer(
+                build_features,
+                kw_args={"freq_counts": freq_counts},
+                validate=False
+            )
+        ),
+        (
+            "preprocessing",
+            create_preprocessor(linear_model=True)
+        ),
+        ("model", model)
+    ])
+
+pipeline_default = create_model_pipeline(lr_default)
+
+pipeline_balanced = create_model_pipeline(lr_balanced)
+
+pipeline_rf = create_model_pipeline(rf_balanced)
+
+pipeline_xgb = create_model_pipeline(xgb_balanced)
+
+
+# Cross Validation
+
+models = {
+    "Logistic Regression": pipeline_default,
+    "Balanced Logistic Regression": pipeline_balanced,
+    "Logistic Regression + SMOTE": lr_smote,
+    "Random Forest": pipeline_rf,
+    "XGBoost": pipeline_xgb
+}
+
+scoring = {
+    "precision": "precision",
+    "recall": "recall",
+    "f1": "f1",
+    "pr_auc": "average_precision",
+    "roc_auc": "roc_auc"
+}
+
+results = []
+
+for model_name, pipeline in models.items():
+
+    scores = cross_validate(
+        pipeline,
+        X_train_clean,
+        y_train,
+        cv=cv_splits,
+        scoring=scoring,
+        n_jobs=-1
+    )
+    results.append({
+        "Model": model_name,
+        "Precision": scores["test_precision"].mean(),
+        "Recall": scores["test_recall"].mean(),
+        "F1": scores["test_f1"].mean(),
+        "PR-AUC": scores["test_pr_auc"].mean(),
+        "PR-AUC Std": scores["test_pr_auc"].std(),
+        "ROC-AUC": scores["test_roc_auc"].mean()
+    })
+
+results_df = pd.DataFrame(results)
+print("\nMean cross-validation table")
+print(results_df.round(4).to_string(index=False))

@@ -127,3 +127,37 @@ The class-weighted model substantially improves recall, identifying 116 out of 1
 The class-weighted model is considerably better at identifying cancelled orders, increasing recall from 8.28% to 73.89%. However, it generates substantially more false positives, reducing precision from 61.90% to 16.67%.
 
 This demonstrates the trade-off between identifying more cancellations and generating additional false alarms. The final operating threshold will be selected later using the business cost of false positives and false negatives.
+
+## 4. Model Comparison Using Stratified 5-Fold Cross-Validation
+
+Five approaches were evaluated using stratified 5-fold cross-validation with shuffle enabled and random state 42. The same folds were used for all five approaches to ensure a fair comparison.
+
+SMOTE was applied within the training portion of each fold using an imbalanced-learn pipeline. Validation folds were not resampled.
+
+### Cross-validation Results
+
+| Model | Precision | Recall | F1 | PR-AUC | PR-AUC Std | ROC-AUC |
+|---|---:|---:|---:|---:|---:|---:|
+| Logistic Regression | 0.5262 | 0.0559 | 0.1005 | 0.2627 | 0.0350 | 0.7777 |
+| Balanced Logistic Regression | 0.1524 | 0.6774 | 0.2488 | 0.2511 | 0.0317 | 0.7764 |
+| Logistic Regression + SMOTE | 0.1537 | 0.6854 | 0.2510 | 0.2525 | 0.0316 | 0.7748 |
+| Random Forest | 0.5043 | 0.0863 | 0.1466 | 0.2381 | 0.0244 | 0.7636 |
+| XGBoost | 0.1794 | 0.5735 | 0.2730 | 0.2471 | 0.0251 | 0.7633 |
+
+### Observations
+
+- Default Logistic Regression achieved the highest mean PR-AUC of 0.2627.
+- Balanced Logistic Regression and SMOTE substantially improved recall compared with the default model.
+- XGBoost achieved the highest F1 score of 0.2730.
+- Random Forest recorded the lowest mean PR-AUC of 0.2381.
+- SMOTE and class weighting produced similar results.
+
+### Model Selection
+
+Default Logistic Regression was the highest-performing approach based on mean CV PR-AUC.
+
+However, its PR-AUC difference compared with SMOTE was only 0.0102, which is smaller than one fold standard deviation (0.0350). Therefore, these results should be treated as a near-tie rather than evidence of a decisive performance advantage.
+
+From an operational perspective, higher recall may be desirable because missing a genuine cancellation could result in lost revenue. However, higher recall also produces more false alarms, increasing intervention costs.
+
+The final operational decision will also consider threshold selection and the relative costs of false negatives and false positives.
