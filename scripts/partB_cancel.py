@@ -21,6 +21,7 @@ from sklearn.tree import DecisionTreeClassifier, export_text
 import json
 from pathlib import Path
 
+import shap
 
 # load training and test dataset
 train = pd.read_csv("data/train.csv")
@@ -667,3 +668,138 @@ with open(threshold_path, "w") as file:
     json.dump(threshold_data, file, indent=4)
 
 print("\nThreshold saved successfully!")
+
+
+
+
+# Fit XGBoost on the complete training dataset for SHAP analysis
+pipeline_xgb.fit(X_train_clean, y_train)
+
+print("\nXGBoost pipeline fitted successfully!")
+
+# Extract the transformed test features, excluding the final model step
+X_test_transformed = pipeline_xgb[:-1].transform(X_test_clean)
+
+# Convert sparse matrix to a dense array if necessary
+if hasattr(X_test_transformed, "toarray"):
+    X_test_transformed = X_test_transformed.toarray()
+
+# Get the names of the transformed features
+feature_names = (
+    pipeline_xgb.named_steps["preprocessing"].get_feature_names_out()
+)
+
+# Extract the fitted XGBoost model
+xgb_model = pipeline_xgb.named_steps["model"]
+
+print("Transformed test data shape:", X_test_transformed.shape)
+print("Number of feature names:", len(feature_names))
+print("XGBoost model extracted successfully!")
+
+# Create a TreeExplainer for the fitted XGBoost model
+explainer = shap.TreeExplainer(xgb_model)
+
+# Calculate SHAP values for the test dataset
+shap_values = explainer.shap_values(X_test_transformed)
+
+print("SHAP values shape:", shap_values.shape)
+print("Base value:", explainer.expected_value)
+
+
+# Calculate the average absolute SHAP contribution for each feature
+mean_abs_shap = np.abs(shap_values).mean(axis=0)
+
+# Create a table of feature importance
+shap_importance = pd.DataFrame({
+    "Feature": feature_names,
+    "Mean Absolute SHAP": mean_abs_shap
+})
+
+# Sort features from most important to least important
+shap_importance = shap_importance.sort_values(
+    by="Mean Absolute SHAP",
+    ascending=False
+)
+
+# Display the top 5 features
+print("\nTop 5 Features by SHAP Importance:")
+print(shap_importance.head(5).to_string(index=False))
+
+
+# Get cancellation probabilities from the fitted XGBoost pipeline
+test_probabilities = pipeline_xgb.predict_proba(X_test_clean)[:, 1]
+
+# Find the indices of the highest, median and lowest risk orders
+highest_risk_idx = np.argmax(test_probabilities)
+median_risk_idx = np.argsort(test_probabilities)[len(test_probabilities) // 2]
+lowest_risk_idx = np.argmin(test_probabilities)
+
+# Store the selected orders and their risk probabilities
+selected_orders = {
+    "Highest Risk": highest_risk_idx,
+    "Median Risk": median_risk_idx,
+    "Lowest Risk": lowest_risk_idx
+}
+
+# Display the selected orders
+for label, idx in selected_orders.items():
+    print(
+        f"{label}: Index={idx}, "
+        f"Cancellation Probability={test_probabilities[idx]:.4f}"
+    )
+
+
+# Explain the three selected orders
+for label, idx in selected_orders.items():
+
+    print(f"\n{'=' * 50}")
+    print(label)
+    print(f"{'=' * 50}")
+
+    # Get SHAP contributions for this order
+    order_shap = shap_values[idx]
+
+    # Get the three features with the largest absolute contributions
+    top_indices = np.argsort(np.abs(order_shap))[-3:][::-1]
+
+    print(f"Cancellation Probability: {test_probabilities[idx]:.4f}")
+    print(f"Base Value: {explainer.expected_value:.6f}")
+
+    for feature_idx in top_indices:
+        print(
+            f"{feature_names[feature_idx]}: "
+            f"{order_shap[feature_idx]:+.6f}"
+        )
+
+
+# Get XGBoost predictions in raw log-odds (margin) space
+raw_predictions = xgb_model.predict(
+    X_test_transformed,
+    output_margin=True
+)
+
+# Verify SHAP additivity for the three selected orders
+for label, idx in selected_orders.items():
+
+    # Reconstruct the raw prediction using base value and SHAP contributions
+    reconstructed_prediction = (
+        explainer.expected_value + shap_values[idx].sum()
+    )
+
+    # Get the actual raw prediction from XGBoost
+    actual_prediction = raw_predictions[idx]
+
+    # Calculate the difference
+    difference = abs(
+        reconstructed_prediction - actual_prediction
+    )
+
+    print(f"\n{label}")
+    print(f"Reconstructed: {reconstructed_prediction:.8f}")
+    print(f"Actual:        {actual_prediction:.8f}")
+    print(f"Difference:    {difference:.10f}")
+
+    # Confirm that the difference is within the required tolerance
+    assert difference < 1e-4, "SHAP additivity check failed!"
+
+print("\nAll SHAP additivity checks passed!")

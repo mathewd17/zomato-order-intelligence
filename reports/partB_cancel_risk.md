@@ -355,3 +355,101 @@ The selected threshold and associated business costs were saved in:
 `models/cancel_threshold.json`
 
 The threshold was selected exclusively using training OOF predictions. The test set was used only for final evaluation.
+
+## 7. SHAP Explainability
+
+### 7.1 Model Selection and Methodology
+
+Since Logistic Regression achieved the highest mean PR-AUC during cross-validation, XGBoost was fitted separately for this explainability task.
+
+SHAP (SHapley Additive exPlanations) with TreeExplainer was used to understand the XGBoost model's predictions.
+
+SHAP values were calculated for all 2,392 test orders across 32 transformed features.
+
+The base value was **-0.0005305189**.
+
+SHAP values represent each feature's contribution to the model's raw output (log-odds margin). Positive values push predictions towards cancellation, while negative values push predictions away from cancellation.
+
+### 7.2 Global Feature Importance
+
+The five most influential features were identified using mean absolute SHAP values across the test dataset.
+
+| Rank | Feature | Mean Absolute SHAP |
+|---:|---|---:|
+| 1 | Rider load | 0.471754 |
+| 2 | Distance | 0.457892 |
+| 3 | Order value | 0.441684 |
+| 4 | Cash on delivery | 0.410242 |
+| 5 | Promo used | 0.244832 |
+
+Rider workload, delivery distance and order value were the three most influential features. Payment method and promotional usage also had substantial influence on cancellation-risk predictions.
+
+Mean absolute SHAP measures the magnitude of a feature's influence, not its direction.
+
+### 7.3 Individual Prediction Explanations
+
+Three test orders were selected to represent different cancellation-risk levels.
+
+| Order | Test Index | Cancellation Probability |
+|---|---:|---:|
+| Highest risk | 2245 | 94.64% |
+| Median risk | 248 | 25.16% |
+| Lowest risk | 1431 | 0.70% |
+
+**Highest-risk order — 94.64%**
+
+Base value: -0.000531
+
+| Feature | SHAP Contribution |
+|---|---:|
+| Rider load | +1.921135 |
+| Cash on delivery | +1.018441 |
+| Order value | -0.236701 |
+
+Plain-language explanation: High rider workload and cash-on-delivery payment significantly increased the predicted cancellation risk, despite order value slightly reducing it.
+
+**Median-risk order — 25.16%**
+
+Base value: -0.000531
+
+| Feature | SHAP Contribution |
+|---|---:|
+| Cash on delivery | -0.427179 |
+| Distance | -0.324512 |
+| Order value | -0.137113 |
+
+Plain-language explanation: Cash-on-delivery payment, delivery distance and order value collectively reduced the predicted cancellation risk.
+
+**Lowest-risk order — 0.70%**
+
+Base value: -0.000531
+
+| Feature | SHAP Contribution |
+|---|---:|
+| Rider load | -1.284611 |
+| Average preparation time | -1.178556 |
+| Promo used | -0.865977 |
+
+Plain-language explanation: Low rider workload, shorter average preparation time and promotional usage contributed to a very low predicted cancellation risk.
+
+These explanations describe the model's reasoning and should not be interpreted as proof of real-world causation.
+
+### 7.4 SHAP Additivity Verification
+
+SHAP additivity was verified for all three selected orders.
+
+The verification checks whether:
+
+**Base value + Sum of SHAP contributions ≈ Model raw prediction**
+
+The XGBoost raw prediction was obtained using `output_margin=True`, ensuring comparison in log-odds space rather than probability space.
+
+| Order | Reconstructed Output | Actual Raw Output | Absolute Difference |
+|---|---:|---:|---:|
+| Highest risk | 2.87022877 | 2.87022734 | 0.0000014305 |
+| Median risk | -1.09001112 | -1.09001195 | 0.0000008345 |
+| Lowest risk | -4.95535421 | -4.95535469 | 0.0000004768 |
+
+The required tolerance was 0.0001. All three checks passed successfully.
+
+This confirms that the SHAP contributions accurately reconstruct the XGBoost model's raw predictions within the required numerical tolerance.
