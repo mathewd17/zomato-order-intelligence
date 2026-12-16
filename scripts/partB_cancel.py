@@ -8,6 +8,8 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.preprocessing import FunctionTransformer
 
 from src.features import build_features, create_preprocessor
+from sklearn.metrics import confusion_matrix, precision_score, recall_score, f1_score
+
 
 # load training and test dataset
 train = pd.read_csv("data/train.csv")
@@ -97,3 +99,158 @@ print(leakage_columns)
 
 print("Training features:", X_train_clean.shape)
 print("Test features:", X_test_clean.shape)
+
+
+# Default Logistic Regression pipeline
+default_pipeline = Pipeline([
+    (
+        "feature_engineering",
+        FunctionTransformer(
+            build_features,
+            kw_args={"freq_counts": freq_counts},
+            validate=False
+        )
+    ),
+    (
+        "preprocessing",
+        create_preprocessor(linear_model=True)
+    ),
+    (
+        "model",
+        LogisticRegression(max_iter=1000)
+    )
+])
+
+# Train
+default_pipeline.fit(X_train_clean, y_train)
+
+# Predict
+default_predictions = default_pipeline.predict(X_test_clean)
+default_probabilities = default_pipeline.predict_proba(X_test_clean)[:, 1]
+
+# Confusion matrix
+cm = confusion_matrix(y_test, default_predictions)
+
+# Metrics
+precision = precision_score(y_test, default_predictions)
+recall = recall_score(y_test, default_predictions)
+f1 = f1_score(y_test, default_predictions)
+
+print("\nDefault Logistic Regression")
+print(f"Confusion Matrix:\n {cm}")
+print(f"Precision: {round(precision, 4)}")
+print(f"Recall: {round(recall, 4)}")
+print(f"F1-score: {round(f1, 4)}")
+
+# Compare predictions and probabilities
+comparison = pd.DataFrame({
+    "Actual": y_test.iloc[:5].values,
+    "Predicted Class": default_predictions[:5],
+    "Cancellation Probability": default_probabilities[:5]
+})
+
+print("\nFirst 5 Test Predictions:")
+print(comparison)
+
+
+tn, fp, fn, tp = cm.ravel()
+
+# Manual calculations for default model
+manual_precision = tp / (tp + fp)
+manual_recall = tp / (tp + fn)
+
+manual_f1 = (
+    2 * manual_precision * manual_recall
+    / (manual_precision + manual_recall)
+)
+
+print("\nManual Metric Verification")
+print("Precision:", round(manual_precision, 4))
+print("Recall:", round(manual_recall, 4))
+print("F1:", round(manual_f1, 4))
+
+assert abs(manual_precision - precision) < 1e-10
+assert abs(manual_recall - recall) < 1e-10
+assert abs(manual_f1 - f1) < 1e-10
+
+print("All manual calculations match sklearn!")
+
+
+
+# Class-weighted Logistic Regression pipeline
+balanced_pipeline = Pipeline([
+    (
+        "feature_engineering",
+        FunctionTransformer(
+            build_features,
+            kw_args={"freq_counts": freq_counts},
+            validate=False
+        )
+    ),
+    (
+        "preprocessing",
+        create_preprocessor(linear_model=True)
+    ),
+    (
+        "model",
+        LogisticRegression(
+            max_iter=1000,
+            class_weight="balanced"
+        )
+    )
+])
+
+# Train
+balanced_pipeline.fit(X_train_clean, y_train)
+
+# Predict classes and probabilities
+balanced_predictions = balanced_pipeline.predict(X_test_clean)
+balanced_probabilities = balanced_pipeline.predict_proba(X_test_clean)[:, 1]
+
+# Confusion matrix
+balanced_cm = confusion_matrix(y_test, balanced_predictions)
+
+# Calculate metrics
+balanced_precision = precision_score(y_test, balanced_predictions)
+balanced_recall = recall_score(y_test, balanced_predictions)
+balanced_f1 = f1_score(y_test, balanced_predictions)
+
+# Display results
+print("\nClass-weighted Logistic Regression")
+print(f"Confusion Matrix:\n {balanced_cm}")
+print(f"Precision: {round(balanced_precision, 4)}")
+print(f"Recall: {round(balanced_recall, 4)}")
+print(f"F1-score: {round(balanced_f1, 4)}")
+
+# First five predictions
+balanced_comparison = pd.DataFrame({
+    "Actual": y_test.iloc[:5].values,
+    "Predicted Class": balanced_predictions[:5],
+    "Cancellation Probability": balanced_probabilities[:5]
+})
+
+print("\nFirst 5 Test Predictions:")
+print(balanced_comparison)
+
+
+# Manual calculations for balanced model
+balanced_tn, balanced_fp, balanced_fn, balanced_tp = balanced_cm.ravel()
+
+balanced_manual_precision = balanced_tp / (balanced_tp + balanced_fp)
+balanced_manual_recall = balanced_tp / (balanced_tp + balanced_fn)
+
+balanced_manual_f1 = (
+    2 * balanced_manual_precision * balanced_manual_recall
+    / (balanced_manual_precision + balanced_manual_recall)
+)
+
+print("\nBalanced Model — Manual Verification")
+print(f"Precision: {round(balanced_manual_precision, 4)}")
+print(f"Recall: {round(balanced_manual_recall, 4)}")
+print(f"F1: {round(balanced_manual_f1, 4)}")
+
+assert abs(balanced_manual_precision - balanced_precision) < 1e-10
+assert abs(balanced_manual_recall - balanced_recall) < 1e-10
+assert abs(balanced_manual_f1 - balanced_f1) < 1e-10
+
+print("All manual calculations match sklearn!")

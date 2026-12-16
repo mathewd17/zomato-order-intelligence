@@ -47,3 +47,83 @@ Including these features introduces data leakage and gives the model access to i
 |---|---|---|
 | refund_issued | Excluded | Downstream outcome unavailable at order placement |
 | delivery_time_min | Excluded | Delivery outcome unavailable at order placement; target-related leakage |
+
+## 3. Logistic Regression
+
+### Default Logistic Regression
+
+A Logistic Regression model was trained using default settings with a maximum of 1,000 iterations. Predictions were evaluated using the default classification threshold of 0.5.
+
+**Confusion Matrix**
+
+| | Predicted 0 | Predicted 1 |
+|---|---:|---:|
+| Actual 0 | 2,227 | 8 |
+| Actual 1 | 144 | 13 |
+
+**Evaluation Metrics**
+
+| Metric | Score |
+|---|---:|
+| Precision | 0.6190 |
+| Recall | 0.0828 |
+| F1-score | 0.1461 |
+
+The default model achieves relatively high precision but very low recall. It identifies only 13 out of 157 actual cancellations, missing most cancelled orders.
+
+**Predicted Classes vs Probabilities — First Five Test Orders**
+
+| Order | Actual Class | Predicted Class | Cancellation Probability |
+|---|---:|---:|---:|
+| 1 | 0 | 0 | 0.019010 |
+| 2 | 0 | 0 | 0.199382 |
+| 3 | 0 | 0 | 0.011906 |
+| 4 | 0 | 0 | 0.007556 |
+| 5 | 1 | 1 | 0.545039 |
+
+### Class-weighted Logistic Regression
+
+A second Logistic Regression model was trained using `class_weight="balanced"` to give greater importance to the minority class.
+
+**Confusion Matrix**
+
+| | Predicted 0 | Predicted 1 |
+|---|---:|---:|
+| Actual 0 | 1,655 | 580 |
+| Actual 1 | 41 | 116 |
+
+**Evaluation Metrics**
+
+| Metric | Score |
+|---|---:|
+| Precision | 0.1667 |
+| Recall | 0.7389 |
+| F1-score | 0.2720 |
+
+The class-weighted model substantially improves recall, identifying 116 out of 157 actual cancellations. However, this improvement comes at the cost of lower precision and a higher number of false positives.
+
+**Predicted Classes vs Probabilities — First Five Test Orders**
+
+| Order | Actual Class | Predicted Class | Cancellation Probability |
+|---|---:|---:|---:|
+| 1 | 0 | 0 | 0.189988 |
+| 2 | 0 | 1 | 0.775349 |
+| 3 | 0 | 0 | 0.141454 |
+| 4 | 0 | 0 | 0.096471 |
+| 5 | 1 | 1 | 0.941452 |
+
+### Comparison: Default vs Class-weighted Logistic Regression
+
+| Metric | Default | Class-weighted |
+|---|---:|---:|
+| Precision | 0.6190 | 0.1667 |
+| Recall | 0.0828 | 0.7389 |
+| F1-score | 0.1461 | 0.2720 |
+| True Positives | 13 | 116 |
+| False Negatives | 144 | 41 |
+| False Positives | 8 | 580 |
+| True Negatives | 2,227 | 1,655 |
+
+The class-weighted model is considerably better at identifying cancelled orders, increasing recall from 8.28% to 73.89%. However, it generates substantially more false positives, reducing precision from 61.90% to 16.67%.
+
+This demonstrates the trade-off between identifying more cancellations and generating additional false alarms. The final operating threshold will be selected later using the business cost of false positives and false negatives.
