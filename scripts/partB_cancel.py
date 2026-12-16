@@ -8,13 +8,15 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.preprocessing import FunctionTransformer
 
 from src.features import build_features, create_preprocessor
-from sklearn.metrics import confusion_matrix, precision_score, recall_score, f1_score
+from sklearn.metrics import confusion_matrix, precision_score, recall_score, f1_score, average_precision_score
 
 from sklearn.model_selection import StratifiedKFold, cross_validate
 from sklearn.ensemble import RandomForestClassifier
 from imblearn.over_sampling import SMOTE
 from imblearn.pipeline import Pipeline as ImbPipeline
 from xgboost import XGBClassifier
+
+from sklearn.tree import DecisionTreeClassifier, export_text
 
 
 # load training and test dataset
@@ -397,3 +399,143 @@ for model_name, pipeline in models.items():
 results_df = pd.DataFrame(results)
 print("\nMean cross-validation table")
 print(results_df.round(4).to_string(index=False))
+
+
+
+# Decision Tree - Unpruned
+
+tree_pipeline = Pipeline([
+    (
+        "feature_engineering",
+        FunctionTransformer(
+            build_features,
+            kw_args={"freq_counts": freq_counts},
+            validate=False
+        )
+    ),
+    (
+        "preprocessing",
+        create_preprocessor(linear_model=False)
+    ),
+    (
+        "model",
+        DecisionTreeClassifier(
+            criterion="gini",
+            random_state=42
+        )
+    )
+])
+
+# Training and evaluation
+
+tree_pipeline.fit(X_train_clean, y_train)
+
+tree_train_prob = tree_pipeline.predict_proba(X_train_clean)[:, 1]
+tree_test_prob = tree_pipeline.predict_proba(X_test_clean)[:, 1]
+
+tree_train_pr_auc = average_precision_score(
+    y_train, tree_train_prob
+)
+
+tree_test_pr_auc = average_precision_score(
+    y_test, tree_test_prob
+)
+
+print("\nUnpruned Decision Tree")
+print(f"Training PR-AUC: {round(tree_train_pr_auc, 4)}")
+print(f"Test PR-AUC: {round(tree_test_pr_auc, 4)}")
+
+
+# Decision Tree - Pruned
+
+pruned_tree_pipeline = Pipeline([
+    (
+        "feature_engineering",
+        FunctionTransformer(
+            build_features,
+            kw_args={"freq_counts": freq_counts},
+            validate=False
+        )
+    ),
+    (
+        "preprocessing",
+        create_preprocessor(linear_model=False)
+    ),
+    (
+        "model",
+        DecisionTreeClassifier(
+            criterion="gini",
+            max_depth=5,
+            min_samples_leaf=50,
+            random_state=42
+        )
+    )
+])
+
+# Training and evaluation
+
+pruned_tree_pipeline.fit(X_train_clean, y_train)
+
+pruned_train_prob = pruned_tree_pipeline.predict_proba(X_train_clean)[:, 1]
+pruned_test_prob = pruned_tree_pipeline.predict_proba(X_test_clean)[:, 1]
+
+pruned_train_pr_auc = average_precision_score(
+    y_train, pruned_train_prob
+)
+
+pruned_test_pr_auc = average_precision_score(
+    y_test, pruned_test_prob
+)
+
+print("\nPruned Decision Tree")
+print(f"Training PR-AUC: {round(pruned_train_pr_auc, 4)}")
+print(f"Test PR-AUC: {round(pruned_test_pr_auc, 4)}")
+
+# Manual root Gini calculation
+total = len(y_train)
+
+p0 = (y_train == 0).sum() / total
+p1 = (y_train == 1).sum() / total
+
+manual_gini = 1 - (p0**2 + p1**2)
+
+# Get Gini from the fitted pruned tree
+library_gini = (
+    pruned_tree_pipeline
+    .named_steps["model"]
+    .tree_
+    .impurity[0]
+)
+
+print(f"\nManual Root Gini: {manual_gini}")
+print(f"Library Root Gini: {library_gini}")
+
+assert abs(manual_gini - library_gini) < 1e-9
+
+print("Root Gini verification passed!")
+
+
+# Extract decision rules from the pruned tree
+tree_rules = export_text(
+    pruned_tree_pipeline.named_steps["model"],
+    feature_names=(
+        pruned_tree_pipeline
+        .named_steps["preprocessing"]
+        .get_feature_names_out().tolist()
+    ),
+    max_depth=4
+)
+
+print("\nPruned Decision Tree Rules:")
+print(tree_rules)
+
+# Generate class predictions using the default threshold (0.5)
+tree_predictions = pruned_tree_pipeline.predict(X_test_clean)
+
+print("Predicted class counts:")
+print(pd.Series(tree_predictions).value_counts())
+
+# how strongly the model estimates cancellation risk
+print("\nPredicted probability range:")
+print("Minimum:", pruned_test_prob.min())
+print("Maximum:", pruned_test_prob.max())

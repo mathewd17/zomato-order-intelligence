@@ -161,3 +161,131 @@ However, its PR-AUC difference compared with SMOTE was only 0.0102, which is sma
 From an operational perspective, higher recall may be desirable because missing a genuine cancellation could result in lost revenue. However, higher recall also produces more false alarms, increasing intervention costs.
 
 The final operational decision will also consider threshold selection and the relative costs of false negatives and false positives.
+
+## 5. Interpretable Decision Tree and Pruning
+
+### Unpruned Decision Tree
+
+A Decision Tree Classifier using the Gini criterion was trained without restricting its depth.
+
+| Metric | PR-AUC |
+|---|---:|
+| Training PR-AUC | 1.0000 |
+| Test PR-AUC | 0.0815 |
+
+The unpruned tree achieved perfect training performance but performed poorly on the test set, indicating severe overfitting.
+
+### Pruned Decision Tree
+
+To control tree complexity, the following parameters were used:
+
+- `criterion="gini"`
+- `max_depth=5`
+- `min_samples_leaf=50`
+
+| Metric | PR-AUC |
+|---|---:|
+| Training PR-AUC | 0.2317 |
+| Test PR-AUC | 0.2132 |
+
+Pruning significantly reduced overfitting. The train-test gap decreased from 0.9185 to 0.0185, while test PR-AUC improved from 0.0815 to 0.2132.
+
+### Root Node Gini Impurity Verification
+
+The root node Gini impurity was calculated manually using the class proportions in the training dataset.
+
+Formula:
+
+Gini = 1 - (p0² + p1²)
+
+Training class counts:
+
+- Not cancelled: 8,942
+- Cancelled: 626
+- Total: 9,568
+
+| Calculation | Gini Impurity |
+|---|---:|
+| Manual calculation | 0.12229160957371832 |
+| Scikit-learn root impurity | 0.12229160957371843 |
+
+The assertion with a tolerance of 1e-9 passed, confirming that the manual calculation matches the library implementation.
+
+### Pruned Decision Tree Rules
+
+The following rules were extracted from the pruned tree, with the displayed depth limited to 4.
+
+Pruned Decision Tree Rules:
+```text
+|--- numeric__distance_km <= 1.52
+|   |--- categorical__payment_mode_cod <= 0.50
+|   |   |--- numeric__order_value_inr <= 0.02
+|   |   |   |--- numeric__rider_load <= 0.36
+|   |   |   |   |--- numeric__distance_rain_interaction <= 1.33
+|   |   |   |   |   |--- class: 0
+|   |   |   |   |--- numeric__distance_rain_interaction >  1.33
+|   |   |   |   |   |--- class: 0
+|   |   |   |--- numeric__rider_load >  0.36
+|   |   |   |   |--- numeric__distance_km <= 1.02
+|   |   |   |   |   |--- class: 0
+|   |   |   |   |--- numeric__distance_km >  1.02
+|   |   |   |   |   |--- class: 0
+|   |   |--- numeric__order_value_inr >  0.02
+|   |   |   |--- numeric__rider_load <= 1.07
+|   |   |   |   |--- numeric__promo_used <= 0.44
+|   |   |   |   |   |--- class: 0
+|   |   |   |   |--- numeric__promo_used >  0.44
+|   |   |   |   |   |--- class: 0
+|   |   |   |--- numeric__rider_load >  1.07
+|   |   |   |   |--- numeric__distance_km <= 0.05
+|   |   |   |   |   |--- class: 0
+|   |   |   |   |--- numeric__distance_km >  0.05
+|   |   |   |   |   |--- class: 0
+|   |--- categorical__payment_mode_cod >  0.50
+|   |   |--- numeric__rider_load <= 1.78
+|   |   |   |--- numeric__order_value_inr <= 0.05
+|   |   |   |   |--- numeric__rider_load <= -0.35
+|   |   |   |   |   |--- class: 0
+|   |   |   |   |--- numeric__rider_load >  -0.35
+|   |   |   |   |   |--- class: 0
+|   |   |   |--- numeric__order_value_inr >  0.05
+|   |   |   |   |--- numeric__rider_load <= 0.36
+|   |   |   |   |   |--- class: 0
+|   |   |   |   |--- numeric__rider_load >  0.36
+|   |   |   |   |   |--- class: 0
+|   |   |--- numeric__rider_load >  1.78
+|   |   |   |--- class: 0
+|--- numeric__distance_km >  1.52
+|   |--- numeric__rider_load <= 0.36
+|   |   |--- categorical__payment_mode_cod <= 0.50
+|   |   |   |--- numeric__order_value_inr <= -0.00
+|   |   |   |   |--- numeric__price_tier <= -0.56
+|   |   |   |   |   |--- class: 0
+|   |   |   |   |--- numeric__price_tier >  -0.56
+|   |   |   |   |   |--- class: 0
+|   |   |   |--- numeric__order_value_inr >  -0.00
+|   |   |   |   |--- numeric__hour_sin <= -0.47
+|   |   |   |   |   |--- class: 0
+|   |   |   |   |--- numeric__hour_sin >  -0.47
+|   |   |   |   |   |--- class: 0
+|   |   |--- categorical__payment_mode_cod >  0.50
+|   |   |   |--- class: 0
+|   |--- numeric__rider_load >  0.36
+|   |   |--- numeric__order_value_inr <= -0.16
+|   |   |   |--- numeric__avg_prep_min <= 0.05
+|   |   |   |   |--- class: 0
+|   |   |   |--- numeric__avg_prep_min >  0.05
+|   |   |   |   |--- class: 0
+|   |   |--- numeric__order_value_inr >  -0.16
+|   |   |   |--- numeric__hour_cos <= -1.08
+|   |   |   |   |--- class: 0
+|   |   |   |--- numeric__hour_cos >  -1.08
+|   |   |   |   |--- numeric__items <= 0.22
+|   |   |   |   |   |--- class: 0
+|   |   |   |   |--- numeric__items >  0.22
+|   |   |   |   |   |--- class: 0
+```
+
+The main splitting features include distance, rider load, payment mode and order value.
+
+All terminal nodes in the extracted rules predict class 0 (not cancelled). The model nevertheless produces varying cancellation probabilities, allowing it to rank orders by risk and achieve a PR-AUC of 0.2132 despite not predicting any positive classes at the default 0.5 threshold.
