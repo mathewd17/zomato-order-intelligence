@@ -22,6 +22,7 @@ import json
 from pathlib import Path
 
 import shap
+import joblib
 
 # load training and test dataset
 train = pd.read_csv("data/train.csv")
@@ -803,3 +804,29 @@ for label, idx in selected_orders.items():
     assert difference < 1e-4, "SHAP additivity check failed!"
 
 print("\nAll SHAP additivity checks passed!")
+
+
+# Create the models directory if it doesn't exist
+models_dir = Path("models")
+models_dir.mkdir(parents=True, exist_ok=True)
+
+# Define the pipeline save path
+pipeline_path = models_dir / "cancel_pipeline.joblib"
+
+# Save the final fitted Logistic Regression pipeline
+joblib.dump(pipeline_default, pipeline_path, compress=3)
+
+# Check the saved file size
+file_size_mb = pipeline_path.stat().st_size / (1024 * 1024)
+
+print(f"Pipeline saved: {pipeline_path}")
+print(f"File size: {file_size_mb:.2f} MB")
+
+# Verify that feature engineering is the first pipeline step
+print(f"Pipeline steps: {list(pipeline_default.named_steps.keys())}")
+
+assert file_size_mb < 25, "Pipeline exceeds the 25 MB limit!"
+assert list(pipeline_default.named_steps.keys())[0] == "feature_engineering"
+
+print("Task 16 pipeline verification passed!")
+
