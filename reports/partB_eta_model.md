@@ -1,5 +1,3 @@
-# Part B — Stage 1: Delivery-Time Regression
-
 ## 1. Problem Framing and Baseline
 
 **Business objective:** Show customers a delivery-time estimate they can trust.
