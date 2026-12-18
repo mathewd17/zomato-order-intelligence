@@ -97,3 +97,51 @@ Payment-failure recall remained at 100% with both approaches. Account recall rem
 Neither approach produced invalid JSON responses or unsupported category labels during evaluation.
 
 Overall, few-shot prompting improved classification accuracy, but category-level performance remained uneven. The results demonstrate that providing examples can improve model performance while also introducing biases towards particular categories.
+
+## 2. Retrieval Index
+
+### 2.1 Document Preparation and Embeddings
+
+Loaded the 18 policy documents from `data/help_center.json`. Each document was indexed using the format `doc_id: text` to preserve policy identifiers in the searchable content.
+
+Used the `sentence-transformers/all-MiniLM-L6-v2` embedding model to generate normalized embeddings.
+
+- Number of documents: 18
+- Embedding dimensions: 384
+- Embeddings normalized to unit length.
+- Verified embedding dimensions and norms using assertions.
+
+### 2.2 Document Chunking
+
+Used `RecursiveCharacterTextSplitter` with a chunk size of 300 characters and zero overlap.
+
+Each policy document was split independently. The resulting index contained 18 chunks, with every document remaining a single chunk.
+
+The longest policy text was 130 characters, while the longest indexed document (including its ID) was 142 characters. Since all policies fit within the chunk size, splitting was unnecessary. Keeping each policy intact preserves its context and avoids fragmenting self-contained policy information.
+
+### 2.3 ChromaDB Vector Store
+
+Stored the document IDs, indexed text, embeddings, and category metadata in a persistent ChromaDB collection.
+
+- Collection name: `zomato_policies`
+- Distance metric: Cosine
+- Stored documents: 18
+- Metadata field: `category`, derived from the policy ID.
+
+The persistent database is stored locally in `chroma_store/`, which is excluded from Git. The collection can be rebuilt by running `scripts/partD_build_index.py`.
+
+### 2.4 Metadata-Filtered Retrieval Test
+
+Tested the index using the query:
+
+`How long does a refund take?`
+
+Applied a metadata filter for the `RF` category. The query returned three matching refund policies:
+
+| Policy ID | Cosine Similarity |
+|---|---:|
+| ZPOL-RF-02 | 0.5617 |
+| ZPOL-RF-01 | 0.5596 |
+| ZPOL-RF-03 | 0.3740 |
+
+The results confirm that metadata filtering restricts retrieval to the requested policy category.
