@@ -145,3 +145,57 @@ Applied a metadata filter for the `RF` category. The query returned three matchi
 | ZPOL-RF-03 | 0.3740 |
 
 The results confirm that metadata filtering restricts retrieval to the requested policy category.
+
+## 3. Retrieval Evaluation
+
+### 3.1 Retrieval Ranking Results
+
+The four retrieval strategies were evaluated against 16 golden questions. The rank indicates the position of the expected policy document in each retriever's results. "Miss" indicates that the expected document was not retrieved within the top 10.
+
+| # | Expected Policy | Dense | BM25 | Hybrid RRF | Hybrid + Cross-Encoder |
+|---:|---|---:|---:|---:|---:|
+| 1 | ZPOL-RF-01 | 2 | 8 | 3 | 7 |
+| 2 | ZPOL-RF-02 | 1 | 3 | 1 | 1 |
+| 3 | ZPOL-RF-03 | 1 | 1 | 1 | 2 |
+| 4 | ZPOL-DL-01 | 6 | 1 | 3 | 1 |
+| 5 | ZPOL-DL-02 | 5 | Miss | 9 | 6 |
+| 6 | ZPOL-PY-01 | 1 | 1 | 1 | 1 |
+| 7 | ZPOL-PY-02 | 1 | 2 | 1 | 1 |
+| 8 | ZPOL-AC-01 | 1 | Miss | 1 | 1 |
+| 9 | ZPOL-AC-02 | 1 | 1 | 1 | 1 |
+| 10 | ZPOL-QL-01 | 1 | Miss | 7 | 1 |
+| 11 | ZPOL-QL-02 | 1 | 2 | 1 | 1 |
+| 12 | ZPOL-PR-01 | 1 | 1 | 1 | 1 |
+| 13 | ZPOL-GC-04 | 10 | 1 | 2 | 1 |
+| 14 | ZPOL-RP-07 | 1 | 1 | 1 | 1 |
+| 15 | ZPOL-RP-09 | 1 | 2 | 1 | 1 |
+| 16 | ZPOL-PR-02 | 1 | 1 | 1 | 1 |
+
+### 3.2 Retrieval Metrics
+
+| Retrieval Strategy | HitRate@3 | MRR |
+|---|---:|---:|
+| Dense | 0.8125 | 0.8104 |
+| BM25 | 0.7500 | 0.6224 |
+| Hybrid RRF | 0.8750 | 0.7763 |
+| Hybrid + Cross-Encoder | 0.8750 | 0.8631 |
+
+Hybrid RRF and Hybrid + Cross-Encoder achieved the highest HitRate@3 of 87.5%, retrieving the expected policy within the top three results for 14 out of 16 questions.
+
+Hybrid + Cross-Encoder achieved the highest MRR of 0.8631, indicating better ranking of relevant policies overall. It is selected as the best-performing retrieval strategy for the subsequent RAG implementation.
+
+### 3.3 Retrieval Failure Analysis
+
+**Case 1 — ZPOL-DL-02: "The delivery partner is not picking up calls"**
+
+Dense retrieval ranked the expected policy 5th, while BM25 did not retrieve it within the top 10. Hybrid RRF ranked it 9th, and cross-encoder reranking improved it to 6th.
+
+This query describes a delivery-partner communication problem without explicitly mentioning the terminology used in the policy. The vocabulary mismatch makes keyword retrieval difficult. Although dense retrieval identifies some semantic similarity, combining the rankings does not improve the result sufficiently. This indicates that the current retrieval methods struggle with this particular wording.
+
+**Case 2 — ZPOL-GC-04: "What does ZPOL-GC-04 say?"**
+
+Dense retrieval ranked the expected policy 10th, whereas BM25 ranked it 1st. Hybrid RRF improved its position to 2nd, and cross-encoder reranking moved it to 1st.
+
+This query contains the exact policy identifier. BM25 performs particularly well because its tokenizer separates the identifier into searchable terms (`zpol`, `gc`, and `04`). Dense retrieval does not benefit as strongly from this exact identifier match. Combining dense and keyword retrieval through RRF improves the ranking, while cross-encoder reranking places the expected policy first.
+
+These examples demonstrate why combining semantic and keyword-based retrieval is useful: dense retrieval can capture semantic similarity, while BM25 can identify exact terminology and policy identifiers.
