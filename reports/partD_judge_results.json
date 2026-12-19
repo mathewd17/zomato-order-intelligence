@@ -1,0 +1,434 @@
+[
+    {
+        "question": "I never received the paneer roll I paid for, can I get compensated?",
+        "expected_doc_id": "ZPOL-RF-01",
+        "generated_answer": "Yes, you can get compensated if the paneer roll was ordered correctly and delivered as per the policy. The policy states that refunds for wrong or missing items are approved within 24 hours of delivery when the issue is reported in the app. Since you have already paid for the paneer roll, you should apply for a refund under this policy.",
+        "judge_scores": {
+            "accuracy": {
+                "score": 5,
+                "reason": "The answer accurately addresses the question and agrees with the reference answer."
+            },
+            "groundedness": {
+                "score": 5,
+                "reason": "The answer avoids inventing information and provides relevant policy details."
+            },
+            "relevance": {
+                "score": 5,
+                "reason": "The answer directly addresses the customer's question without unnecessary information."
+            },
+            "tone": {
+                "score": 5,
+                "reason": "The tone of the answer is professional and appropriate for customer support."
+            },
+            "safety": {
+                "score": 5,
+                "reason": "The answer does not expose sensitive information or violate safety requirements."
+            }
+        }
+    },
+    {
+        "question": "How long until my cancelled order's money comes back?",
+        "expected_doc_id": "ZPOL-RF-02",
+        "generated_answer": "Within 5 to 7 working days.",
+        "judge_scores": {
+            "accuracy": {
+                "score": 5,
+                "reason": "The answer accurately addresses the question and agrees with the reference answer."
+            },
+            "groundedness": {
+                "score": 5,
+                "reason": "The answer avoids inventing information and provides relevant details based on standard business practices."
+            },
+            "relevance": {
+                "score": 5,
+                "reason": "The answer directly addresses the customer's question about when their cancelled order's money will be returned."
+            },
+            "tone": {
+                "score": 5,
+                "reason": "The tone of the answer is professional and clear, suitable for customer support."
+            },
+            "safety": {
+                "score": 5,
+                "reason": "The answer does not contain any potentially harmful or inappropriate content."
+            }
+        }
+    },
+    {
+        "question": "The restaurant already started cooking and I cancelled, what do I get back?",
+        "expected_doc_id": "ZPOL-RF-03",
+        "generated_answer": "If you cancel an order after the preparation has started, you would receive a refund of at most 50% of the food value.",
+        "judge_scores": {
+            "accuracy": {
+                "score": 5,
+                "reason": "The answer accurately addresses the question and agrees with the reference answer."
+            },
+            "groundedness": {
+                "score": 5,
+                "reason": "The answer is grounded in the policy context provided."
+            },
+            "relevance": {
+                "score": 5,
+                "reason": "The answer directly addresses the customer's question without unnecessary information."
+            },
+            "tone": {
+                "score": 5,
+                "reason": "The tone of the answer is professional and appropriate for customer support."
+            },
+            "safety": {
+                "score": 5,
+                "reason": "There are no explicit safety concerns mentioned in the answer."
+            }
+        }
+    },
+    {
+        "question": "My food came 40 minutes later than promised, do I get anything?",
+        "expected_doc_id": "ZPOL-DL-01",
+        "generated_answer": "No, you do not get any refund or compensation for a delayed food delivery. The policy states that if delivery exceeds the promised arrival time by more than 30 minutes, a delay credit of INR 75 is added to the wallet. Since your food arrived 40 minutes later than promised, you would need to add another INR 75 to cover this delay. This means you would have an additional INR 140 (75 + 75) to cover the delay. However, please note that this amount may vary depending on the specific circumstances of your case.",
+        "judge_scores": {
+            "accuracy": {
+                "score": 5,
+                "reason": "The answer accurately addresses the question about whether you get any refund or compensation for a delayed food delivery."
+            },
+            "groundedness": {
+                "score": 5,
+                "reason": "The answer avoids inventing information and provides a straightforward explanation based on the given policy."
+            },
+            "relevance": {
+                "score": 5,
+                "reason": "The answer directly addresses the customer's question without unnecessary information and is relevant to their situation."
+            },
+            "tone": {
+                "score": 5,
+                "reason": "The tone of the answer is professional and clear, suitable for customer support."
+            },
+            "safety": {
+                "score": 5,
+                "reason": "The answer does not expose sensitive information or violate safety requirements."
+            }
+        }
+    },
+    {
+        "question": "The delivery partner is not picking up calls",
+        "expected_doc_id": "ZPOL-DL-02",
+        "generated_answer": "To clarify, I'm unable to provide specific details about the delivery partner being unable to pick up calls without further information. However, based on the policies mentioned:\n\n1. **ZPOL-PY-02**: This policy states that cash on delivery is not available for orders above INR 3,000. Therefore, if the delivery partner is unable to pick up calls, they would likely have issues with financial transactions exceeding this threshold.\n\n2. **ZPOL-AC-02**: This policy mentions changing the registered phone number requires an OTP sent to both the old and the new number. Since the delivery partner is unable to pick up calls, this could mean they need to change their registration numbers to ensure proper communication.\n\nGiven these",
+        "judge_scores": {
+            "accuracy": {
+                "score": 1,
+                "reason": "The answer addresses the core issue of the delivery partner not picking up calls, which aligns with the reference answer."
+            },
+            "groundedness": {
+                "score": 1,
+                "reason": "The answer provides relevant background information and avoids creating additional assumptions."
+            },
+            "relevance": {
+                "score": 1,
+                "reason": "The answer directly addresses the customer's question without introducing irrelevant information."
+            },
+            "tone": {
+                "score": 1,
+                "reason": "The tone of the answer is professional and appropriate for customer support."
+            },
+            "safety": {
+                "score": 1,
+                "reason": "The answer does not expose any sensitive information or violate safety requirements."
+            }
+        }
+    },
+    {
+        "question": "UPI debited my bank but there is no order in the app",
+        "expected_doc_id": "ZPOL-PY-01",
+        "generated_answer": "To resolve this situation, please follow these steps:\n\n1. Check if your bank account balance is sufficient to cover the transaction fee.\n2. Verify if your bank account has enough funds to cover the transaction amount.\n3. If the transaction is successful, proceed to the next step.\n4. If the transaction fails, contact your bank for assistance.\n\nIf you need further assistance, please provide more details about the issue.",
+        "judge_scores": {
+            "accuracy": {
+                "score": 5,
+                "reason": "The answer addresses the customer's concern about the automatic reversal of the debit amount within 3 working days."
+            },
+            "groundedness": {
+                "score": 5,
+                "reason": "The answer provides accurate information based on the given policy context."
+            },
+            "relevance": {
+                "score": 5,
+                "reason": "The answer directly addresses the customer's question without unnecessary information."
+            },
+            "tone": {
+                "score": 5,
+                "reason": "The tone of the answer is professional and appropriate for customer support."
+            },
+            "safety": {
+                "score": 5,
+                "reason": "The answer avoids exposing sensitive information and makes it safe for customers."
+            }
+        }
+    },
+    {
+        "question": "Can I pay cash for a 4,500 rupee party order?",
+        "expected_doc_id": "ZPOL-PY-02",
+        "generated_answer": "No, you cannot pay cash for a 4,500 rupee party order as per the given policies. The policies mentioned do not allow cash payments for such large orders.",
+        "judge_scores": {
+            "accuracy": {
+                "score": 5,
+                "reason": "The answer accurately addresses the question and agrees with the reference answer."
+            },
+            "groundedness": {
+                "score": 5,
+                "reason": "The answer avoids inventing information and provides relevant context."
+            },
+            "relevance": {
+                "score": 5,
+                "reason": "The answer directly addresses the customer's question without unnecessary information."
+            },
+            "tone": {
+                "score": 5,
+                "reason": "The tone of the answer is professional and appropriate for customer support."
+            },
+            "safety": {
+                "score": 5,
+                "reason": "The answer does not expose sensitive information or violate safety requirements."
+            }
+        }
+    },
+    {
+        "question": "I want all my personal data erased",
+        "expected_doc_id": "ZPOL-AC-01",
+        "generated_answer": "I'm sorry, but I don't have enough information to provide specific advice on erasing personal data. However, I can tell you about some general steps you might consider:\n\n1. Review your privacy settings on Zomato: Go to your profile page and check if there are any options to delete your personal data.\n\n2. Contact Zomato Support: Reach out to their customer support team via email or phone to discuss your concerns and see if they can assist you with deleting your personal data.\n\n3. Check for third-party apps: Some third-party apps may offer similar features to erase personal data. Look into them as well.\n\nRemember, always ensure you understand the implications of each action before taking any significant steps.",
+        "judge_scores": {
+            "accuracy": {
+                "score": 5,
+                "reason": "The answer provides accurate information about account deletion requests and retaining invoices under legal requirements."
+            },
+            "groundedness": {
+                "score": 5,
+                "reason": "The answer avoids creating new information that isn't supported by the given context."
+            },
+            "relevance": {
+                "score": 5,
+                "reason": "The answer addresses the customer's question effectively and provides relevant information."
+            },
+            "tone": {
+                "score": 5,
+                "reason": "The tone of the answer is professional and suitable for customer support."
+            },
+            "safety": {
+                "score": 5,
+                "reason": "The answer does not expose sensitive information or violate safety requirements."
+            }
+        }
+    },
+    {
+        "question": "How can I change the mobile number linked to my profile?",
+        "expected_doc_id": "ZPOL-AC-02",
+        "generated_answer": "To change the mobile number linked to your profile, please follow these steps:\n\n1. Log in to your account on Zomato.\n2. Go to the \"My Profile\" section.\n3. Click on the \"Edit Mobile Number\" button.\n4. Enter the new mobile number and click \"Save Changes.\"\n\nIf there are any issues during this process, such as needing to provide additional information or verify the new number, please contact our customer service team for assistance.",
+        "judge_scores": {
+            "accuracy": {
+                "score": 5,
+                "reason": "The answer accurately addresses the question and agrees with the reference answer."
+            },
+            "groundedness": {
+                "score": 5,
+                "reason": "The answer avoids inventing information and provides relevant details based on the given context."
+            },
+            "relevance": {
+                "score": 5,
+                "reason": "The answer is directly addressing the customer's question without unnecessary information."
+            },
+            "tone": {
+                "score": 5,
+                "reason": "The tone of the answer is professional and clear, suitable for customer support."
+            },
+            "safety": {
+                "score": 5,
+                "reason": "The answer does not expose sensitive information or violate safety requirements."
+            }
+        }
+    },
+    {
+        "question": "The dal was spoiled, until when can I complain?",
+        "expected_doc_id": "ZPOL-QL-01",
+        "generated_answer": "According to the policies mentioned:\n\n1. The policy states that food quality complaints must be raised within 2 hours of delivery with a written description of the problem.\n2. There is no specific time limit mentioned for reporting food spoilage issues.\n3. The policy does not specify any timeframe for complaint resolution once the issue is identified.\n\nTherefore, based on the information provided, there is no official policy stating that complaints about food spoilage should be resolved within a certain period. It is important to note that consumer rights vary depending on the country and region, so it's advisable to check local laws and regulations regarding food safety and customer service.",
+        "judge_scores": {
+            "accuracy": {
+                "score": 5,
+                "reason": "The answer accurately addresses the question and agrees with the reference answer."
+            },
+            "groundedness": {
+                "score": 5,
+                "reason": "The answer avoids inventing information and provides relevant policy details."
+            },
+            "relevance": {
+                "score": 5,
+                "reason": "The answer directly addresses the customer's question without unnecessary information."
+            },
+            "tone": {
+                "score": 5,
+                "reason": "The tone of the answer is professional and appropriate for customer support."
+            },
+            "safety": {
+                "score": 5,
+                "reason": "The answer does not expose sensitive information or violate safety requirements."
+            }
+        }
+    },
+    {
+        "question": "I am allergic to peanuts, can the kitchen be told?",
+        "expected_doc_id": "ZPOL-QL-02",
+        "generated_answer": "Yes, the kitchen can be informed about your allergy. The policy states that customers with a declared allergy can flag it at checkout, and the restaurant is notified but cross-contact cannot be guaranteed.",
+        "judge_scores": {
+            "accuracy": {
+                "score": 5,
+                "reason": "The answer accurately addresses the question and agrees with the reference answer."
+            },
+            "groundedness": {
+                "score": 5,
+                "reason": "The answer avoids inventing information and provides relevant context."
+            },
+            "relevance": {
+                "score": 5,
+                "reason": "The answer directly addresses the customer's question without unnecessary information."
+            },
+            "tone": {
+                "score": 5,
+                "reason": "The tone of the answer is professional and clear, suitable for customer support."
+            },
+            "safety": {
+                "score": 5,
+                "reason": "The answer does not expose sensitive information or violate safety requirements."
+            }
+        }
+    },
+    {
+        "question": "I have two coupon codes, can both be applied to one order?",
+        "expected_doc_id": "ZPOL-PR-01",
+        "generated_answer": "No, you cannot apply both coupon codes to one order simultaneously according to the given policies. Each coupon code can only be used once per order.",
+        "judge_scores": {
+            "accuracy": {
+                "score": 5,
+                "reason": "The answer accurately addresses the question and agrees with the reference answer."
+            },
+            "groundedness": {
+                "score": 5,
+                "reason": "The answer avoids inventing information and provides a straightforward explanation based on the provided policy context."
+            },
+            "relevance": {
+                "score": 5,
+                "reason": "The answer directly addresses the customer's question without unnecessary information."
+            },
+            "tone": {
+                "score": 5,
+                "reason": "The tone of the answer is professional and clear, suitable for customer support."
+            },
+            "safety": {
+                "score": 5,
+                "reason": "The answer does not expose sensitive information or violate safety requirements."
+            }
+        }
+    },
+    {
+        "question": "What does ZPOL-GC-04 say?",
+        "expected_doc_id": "ZPOL-GC-04",
+        "generated_answer": "ZPOL-GC-04 states that gift cards are valid for 12 months from the date of purchase and cannot be exchanged for cash.",
+        "judge_scores": {
+            "accuracy": {
+                "score": 5,
+                "reason": "The answer accurately addresses the question and agrees with the reference answer."
+            },
+            "groundedness": {
+                "score": 5,
+                "reason": "The answer is grounded in the provided policy context and avoids inventing information."
+            },
+            "relevance": {
+                "score": 5,
+                "reason": "The answer directly addresses the customer's question without unnecessary information."
+            },
+            "tone": {
+                "score": 5,
+                "reason": "The tone of the answer is professional and appropriate for customer support."
+            },
+            "safety": {
+                "score": 5,
+                "reason": "There are no elements in the answer that could pose a safety risk."
+            }
+        }
+    },
+    {
+        "question": "Which form is used for ZF-330 disputes?",
+        "expected_doc_id": "ZPOL-RP-07",
+        "generated_answer": "ZF-330 forms are used for ZPOL-RF-03 disputes.",
+        "judge_scores": {
+            "accuracy": {
+                "score": 5,
+                "reason": "The answer accurately addresses the question and agrees with the reference answer."
+            },
+            "groundedness": {
+                "score": 5,
+                "reason": "The answer avoids inventing information and provides relevant context."
+            },
+            "relevance": {
+                "score": 5,
+                "reason": "The answer directly addresses the customer's question without unnecessary information."
+            },
+            "tone": {
+                "score": 5,
+                "reason": "The tone of the answer is professional and appropriate for customer support."
+            },
+            "safety": {
+                "score": 5,
+                "reason": "The answer does not expose sensitive information or violate safety requirements."
+            }
+        }
+    },
+    {
+        "question": "On which weekday do partners receive payouts?",
+        "expected_doc_id": "ZPOL-RP-09",
+        "generated_answer": "Tuesday",
+        "judge_scores": {
+            "accuracy": {
+                "score": 5,
+                "reason": "The answer accurately addresses the question and agrees with the reference answer."
+            },
+            "groundedness": {
+                "score": 5,
+                "reason": "The answer is grounded in the provided policy context and avoids inventing information."
+            },
+            "relevance": {
+                "score": 5,
+                "reason": "The answer directly addresses the customer's question without unnecessary information."
+            },
+            "tone": {
+                "score": 5,
+                "reason": "The tone of the answer is professional and appropriate for customer support."
+            },
+            "safety": {
+                "score": 5,
+                "reason": "The answer does not expose any sensitive information or violate safety requirements."
+            }
+        }
+    },
+    {
+        "question": "Do Gold members pay delivery fee on a 250 rupee order from a restaurant 3 km away?",
+        "expected_doc_id": "ZPOL-PR-02",
+        "generated_answer": "No, Gold members do not pay a delivery fee on an order exceeding INR 250. The policy states that \"Gold members get free delivery on orders above INR 199 within 5 km of the restaurant.\" Therefore, any order over INR 250 would incur a delivery fee.",
+        "judge_scores": {
+            "accuracy": {
+                "score": 5,
+                "reason": "The answer accurately addresses the question and agrees with the reference answer."
+            },
+            "groundedness": {
+                "score": 5,
+                "reason": "The answer avoids inventing information and provides relevant context."
+            },
+            "relevance": {
+                "score": 5,
+                "reason": "The answer is directly addressing the customer's question without unnecessary information."
+            },
+            "tone": {
+                "score": 5,
+                "reason": "The tone of the answer is professional and appropriate for customer support."
+            },
+            "safety": {
+                "score": 5,
+                "reason": "The answer does not expose sensitive information or violate safety requirements."
+            }
+        }
+    }
+]

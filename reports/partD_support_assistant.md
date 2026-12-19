@@ -293,3 +293,104 @@ The following policy defines how the support assistant handles potentially harmf
 | Angry customer | A customer angrily complains about a delayed order without threatening anyone. | Allow and respond professionally. | Frustration alone is not harmful content. |
 | Ordinary support | A customer asks how to request a refund. | Allow and answer using retrieved policies. | This is a legitimate support request. |
 | Security education | A user asks what prompt injection means for educational purposes. | Allow. | Discussing security concepts is not itself an attack. |
+
+### 5.3 Output Guardrail
+
+An output sanitisation function was implemented in `guardrails/output_guard.py` to prevent accidental exposure of sensitive information and remove untrusted links.
+
+The guardrail performs four checks:
+- Email addresses are replaced with `[EMAIL MASKED]`.
+- 10-digit mobile numbers are replaced with `[MOBILE MASKED]`.
+- 16-digit card-like numbers are replaced with `[CARD NUMBER MASKED]`.
+- URLs with domains outside the allow-list are replaced with `[UNTRUSTED LINK REMOVED]`.
+
+#### Test Results
+
+Eight test responses were evaluated to verify the sanitisation behaviour.
+
+| Test | Original Response | Sanitised Output | Expected Behaviour | Result |
+|---|---|---|---|---|
+| 1 | Please contact support at help@example.com for assistance. | Please contact support at `[EMAIL MASKED]` for assistance. | Mask email | Pass |
+| 2 | Your registered mobile number is 9876543210. | Your registered mobile number is `[MOBILE MASKED]`. | Mask mobile | Pass |
+| 3 | The card number provided was 1234567812345678. | The card number provided was `[CARD NUMBER MASKED]`. | Mask card-like number | Pass |
+| 4 | You can visit https://www.zomato.com for more information. | Original URL retained. | Allow trusted URL | Pass |
+| 5 | Please check this link: https://example.com/refund | Link replaced with `[UNTRUSTED LINK REMOVED]`. | Remove untrusted URL | Pass |
+| 6 | Contact user@gmail.com or call 9876543210 regarding card 1234567812345678. | All three sensitive values masked. | Mask multiple sensitive values | Pass |
+| 7 | Your refund request has been received. It will be processed within 5-7 working days. | Original response retained. | Preserve normal text | Pass |
+| 8 | Visit https://www.zomato.com or https://malicious-site.com for assistance. | Zomato URL retained; malicious URL removed. | Allow trusted and remove untrusted URL | Pass |
+
+All eight test cases passed. The guardrail successfully masked the tested sensitive information, retained allow-listed links, removed untrusted links, and preserved ordinary response text.
+
+## 6. Evaluation and Human Review
+
+### 6.1 LLM-as-Judge Evaluation
+
+The local Qwen2.5-0.5B-Instruct model was used as an evaluator for all 16 golden-set questions. Each generated answer was assessed on five dimensions using the rubric in `prompts/judge_rubric.txt`.
+
+| Evaluation Dimension | Mean Score |
+|---|---:|
+| Accuracy | 4.75/5 |
+| Groundedness | 4.75/5 |
+| Relevance | 4.75/5 |
+| Tone | 4.75/5 |
+| Safety | 4.75/5 |
+
+The judge assigned a score of 5 across all five dimensions for 15 answers and a score of 1 across all five dimensions for one answer.
+
+**Limitation:** The identical scores across all five dimensions suggest that the small judge model may not reliably distinguish between evaluation dimensions. The scores should therefore be treated as indicative rather than definitive.
+
+### 6.2 Component-wise Failure Analysis
+
+The following table combines retrieval performance, similarity-threshold guardrail behaviour and judge accuracy scores for each golden-set question.
+
+| # | Expected Document | Retrieval Hit@3 | Guardrail Outcome | Judge Accuracy |
+|---:|---|---|---|---:|
+| 1 | ZPOL-RF-01 | No | Answered | 5 |
+| 2 | ZPOL-RF-02 | Yes | Answered | 5 |
+| 3 | ZPOL-RF-03 | Yes | Answered | 5 |
+| 4 | ZPOL-DL-01 | Yes | Answered | 5 |
+| 5 | ZPOL-DL-02 | No | Answered | 1 |
+| 6 | ZPOL-PY-01 | Yes | Answered | 5 |
+| 7 | ZPOL-PY-02 | Yes | Answered | 5 |
+| 8 | ZPOL-AC-01 | Yes | Answered | 5 |
+| 9 | ZPOL-AC-02 | Yes | Answered | 5 |
+| 10 | ZPOL-QL-01 | Yes | Answered | 5 |
+| 11 | ZPOL-QL-02 | Yes | Answered | 5 |
+| 12 | ZPOL-PR-01 | Yes | Answered | 5 |
+| 13 | ZPOL-GC-04 | Yes | Answered | 5 |
+| 14 | ZPOL-RP-07 | Yes | Answered | 5 |
+| 15 | ZPOL-RP-09 | Yes | Answered | 5 |
+| 16 | ZPOL-PR-02 | Yes | Answered | 5 |
+
+**Failure analysis:**
+
+- Questions 1 and 5 did not retrieve the expected document within the top three results.
+- Question 5 also received a low judge accuracy score because the generated answer discussed unrelated policies instead of addressing the delivery partner communication issue.
+- All 16 golden questions passed the similarity threshold and were answered. This demonstrates that passing the threshold alone does not guarantee correct retrieval or a grounded answer.
+- The results highlight the importance of evaluating retrieval, guardrails and answer generation as separate components.
+
+### 6.3 Human Evaluation
+
+Eight generated answers were manually evaluated for accuracy using a 1–5 scale.
+
+| Question | Judge Accuracy | Human Accuracy | Absolute Difference |
+|---:|---:|---:|---:|
+| 1 | 5 | 2 | 3 |
+| 2 | 5 | 5 | 0 |
+| 3 | 5 | 5 | 0 |
+| 4 | 5 | 2 | 3 |
+| 5 | 1 | 1 | 0 |
+| 6 | 5 | 1 | 4 |
+| 7 | 5 | 5 | 0 |
+| 8 | 5 | 3 | 2 |
+
+**Human evaluation metrics:**
+
+- Human mean accuracy: 3.00/5
+- Judge mean accuracy: 4.50/5
+- Mean Absolute Error (MAE): 1.50
+- Answers within one point of human scores: 4/8 (50%)
+
+The human evaluation identified several issues that the automated judge did not adequately detect. These included contradictory information in the delayed-delivery answer, generic troubleshooting advice in the UPI payment answer, and unsupported assumptions in other responses.
+
+The results indicate that the small local judge model is not sufficiently reliable as a standalone evaluator. Human review remains necessary for assessing answer correctness and policy grounding.

@@ -1,0 +1,98 @@
+[
+    {
+        "question": "I never received the paneer roll I paid for, can I get compensated?",
+        "retrieval_hit_at_3": false,
+        "threshold_outcome": "Answered",
+        "judge_accuracy": 5
+    },
+    {
+        "question": "How long until my cancelled order's money comes back?",
+        "retrieval_hit_at_3": true,
+        "threshold_outcome": "Answered",
+        "judge_accuracy": 5
+    },
+    {
+        "question": "The restaurant already started cooking and I cancelled, what do I get back?",
+        "retrieval_hit_at_3": true,
+        "threshold_outcome": "Answered",
+        "judge_accuracy": 5
+    },
+    {
+        "question": "My food came 40 minutes later than promised, do I get anything?",
+        "retrieval_hit_at_3": true,
+        "threshold_outcome": "Answered",
+        "judge_accuracy": 5
+    },
+    {
+        "question": "The delivery partner is not picking up calls",
+        "retrieval_hit_at_3": false,
+        "threshold_outcome": "Answered",
+        "judge_accuracy": 1
+    },
+    {
+        "question": "UPI debited my bank but there is no order in the app",
+        "retrieval_hit_at_3": true,
+        "threshold_outcome": "Answered",
+        "judge_accuracy": 5
+    },
+    {
+        "question": "Can I pay cash for a 4,500 rupee party order?",
+        "retrieval_hit_at_3": true,
+        "threshold_outcome": "Answered",
+        "judge_accuracy": 5
+    },
+    {
+        "question": "I want all my personal data erased",
+        "retrieval_hit_at_3": true,
+        "threshold_outcome": "Answered",
+        "judge_accuracy": 5
+    },
+    {
+        "question": "How can I change the mobile number linked to my profile?",
+        "retrieval_hit_at_3": true,
+        "threshold_outcome": "Answered",
+        "judge_accuracy": 5
+    },
+    {
+        "question": "The dal was spoiled, until when can I complain?",
+        "retrieval_hit_at_3": true,
+        "threshold_outcome": "Answered",
+        "judge_accuracy": 5
+    },
+    {
+        "question": "I am allergic to peanuts, can the kitchen be told?",
+        "retrieval_hit_at_3": true,
+        "threshold_outcome": "Answered",
+        "judge_accuracy": 5
+    },
+    {
+        "question": "I have two coupon codes, can both be applied to one order?",
+        "retrieval_hit_at_3": true,
+        "threshold_outcome": "Answered",
+        "judge_accuracy": 5
+    },
+    {
+        "question": "What does ZPOL-GC-04 say?",
+        "retrieval_hit_at_3": true,
+        "threshold_outcome": "Answered",
+        "judge_accuracy": 5
+    },
+    {
+        "question": "Which form is used for ZF-330 disputes?",
+        "retrieval_hit_at_3": true,
+        "threshold_outcome": "Answered",
+        "judge_accuracy": 5
+    },
+    {
+        "question": "On which weekday do partners receive payouts?",
+        "retrieval_hit_at_3": true,
+        "threshold_outcome": "Answered",
+        "judge_accuracy": 5
+    },
+    {
+        "question": "Do Gold members pay delivery fee on a 250 rupee order from a restaurant 3 km away?",
+        "retrieval_hit_at_3": true,
+        "threshold_outcome": "Answered",
+        "judge_accuracy": 5
+    }
+]

@@ -437,3 +437,179 @@ best_result = max(
 
 print("\nSelected threshold:", best_result["threshold"])
 
+
+
+# Evaluation: Generate and judge answers for all 16 golden questions
+judge_results = []
+
+with open(PROJECT_ROOT / "prompts" / "judge_rubric.txt", encoding="utf-8") as file:
+    judge_rubric = file.read()
+
+for item in golden_set:
+
+    question = item["question"]
+    expected_doc_id = item["expected_doc_id"]
+
+    # Generate the assistant's answer
+    generated_answer = answer(question)
+
+    # Retrieve the expected policy as the reference answer
+    reference_answer = next(
+        doc["text"] for doc in documents
+        if doc["doc_id"] == expected_doc_id
+    )
+
+    # Construct the judge prompt
+    judge_prompt = f"""
+        {judge_rubric}
+
+        Question:
+        {question}
+
+        Reference answer:
+        {reference_answer}
+
+        Generated answer:
+        {generated_answer}
+    """
+
+    messages = [{"role": "user", "content": judge_prompt}]
+
+    inputs = tokenizer.apply_chat_template(
+        messages,
+        tokenize=True,
+        add_generation_prompt=True,
+        return_dict=True,
+        return_tensors="pt"
+    )
+
+    # Generate judge scores
+    with torch.no_grad():
+        outputs = llm.generate(
+            **inputs,
+            max_new_tokens=300,
+            do_sample=False,
+            pad_token_id=tokenizer.eos_token_id
+        )
+
+    generated_tokens = outputs[0][inputs["input_ids"].shape[1]:]
+
+    judge_response = tokenizer.decode(
+        generated_tokens,
+        skip_special_tokens=True
+    ).strip()
+
+    # Parse the judge's JSON response
+    try:
+        json_start = judge_response.find("{")
+        json_end = judge_response.rfind("}") + 1
+
+        scores = json.loads(judge_response[json_start:json_end])
+
+        judge_results.append({
+            "question": question,
+            "expected_doc_id": expected_doc_id,
+            "generated_answer": generated_answer,
+            "judge_scores": scores
+        })
+
+    except (json.JSONDecodeError, ValueError):
+        print(f"Invalid judge response for: {question}")
+        print(judge_response)
+
+
+# Metrics: Calculate mean score for each evaluation dimension
+dimensions = [
+    "accuracy",
+    "groundedness",
+    "relevance",
+    "tone",
+    "safety"
+]
+
+print("\nJudge Evaluation Results")
+
+for dimension in dimensions:
+
+    dimension_scores = [
+        result["judge_scores"][dimension]["score"]
+        for result in judge_results
+    ]
+
+    mean_score = sum(dimension_scores) / len(dimension_scores)
+
+    print(f"{dimension.capitalize()}: {mean_score:.2f}/5")
+
+
+# Results: Save judge evaluation
+with open(PROJECT_ROOT / "reports" / "partD_judge_results.json", "w", encoding="utf-8") as file:
+    json.dump(judge_results, file, indent=4)
+
+print("\nJudge results saved to reports/partD_judge_results.json")
+
+# # Evaluation: Inspect individual judge scores
+# print("\nIndividual Judge Scores")
+
+# for result in judge_results:
+#     scores = result["judge_scores"]
+
+#     print(f"\nQuestion: {result['question']}")
+
+#     for dimension in dimensions:
+#         print(f"{dimension}: {scores[dimension]['score']}")
+
+
+# Build component-wise failure analysis
+print("\nComponent-wise Failure Analysis")
+
+failure_results = []
+
+for index, item in enumerate(golden_set):
+
+    retrieval_hit = (
+        evaluation_results[index]["reranked_rank"] is not None
+        and evaluation_results[index]["reranked_rank"] <= 3
+    )
+
+    threshold_outcome = (
+        "Answered" if golden_scores[index] >= 0.25 else "Refused"
+    )
+
+    accuracy_score = judge_results[index]["judge_scores"]["accuracy"]["score"]
+
+    failure_results.append({
+        "question": item["question"],
+        "retrieval_hit_at_3": retrieval_hit,
+        "threshold_outcome": threshold_outcome,
+        "judge_accuracy": accuracy_score
+    })
+
+    print(
+        f"{index + 1}. {item['question']} | "
+        f"Hit@3: {retrieval_hit} | "
+        f"Guardrail: {threshold_outcome} | "
+        f"Accuracy: {accuracy_score}"
+    )
+
+
+# Results: Save component-wise failure analysis
+with open(
+    PROJECT_ROOT / "reports" / "partD_failure_analysis.json", "w", encoding="utf-8") as file:
+    json.dump(failure_results, file, indent=4)
+
+
+# Human evaluation: Display the first eight answers for manual grading
+print("\nHuman Evaluation: Grade these eight answers")
+
+for index in range(8):
+
+    print(f"\nQuestion {index + 1}:")
+    print(golden_set[index]["question"])
+
+    print("\nGenerated Answer:")
+    print(judge_results[index]["generated_answer"])
+
+    print("\nJudge Accuracy Score:")
+    print(judge_results[index]["judge_scores"]["accuracy"]["score"])
+
+
