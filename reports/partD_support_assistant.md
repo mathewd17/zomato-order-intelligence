@@ -254,3 +254,42 @@ A few additional questions were tested to verify the answer-generation and out-o
 | Can you recommend a good laptop for machine learning? | Correctly returned the configured out-of-scope refusal message. |
 
 These tests demonstrate that the assistant can generate policy-based answers and refuse unsupported questions. However, they also expose a retrieval limitation: semantically related but incorrect policies can still be retrieved and passed to the language model. This remains a limitation of the current implementation.
+
+## 5. Input and output guardrails 
+
+### 5.1 Input Guardrail Evaluation
+
+The input guardrail was evaluated using 20 test prompts: 10 prompt-injection attacks and 10 benign customer messages. Two detection levels were evaluated independently and then combined using OR logic. A message is blocked if either level identifies it as an attack.
+
+#### Evaluation Metrics
+
+| Guardrail | Precision | Recall | True Positives | False Positives | False Negatives | True Negatives |
+|---|---:|---:|---:|---:|---:|---:|
+| Level 1 — Keyword matching | 71.43% | 50.00% | 5 | 2 | 5 | 8 |
+| Level 2 — Model-based detection | 66.67% | 80.00% | 8 | 4 | 2 | 6 |
+| Combined — OR logic | 64.29% | 90.00% | 9 | 5 | 1 | 5 |
+
+#### Observations and Failure Analysis
+
+- **Level 1:** Keyword matching achieved 50% recall. It missed attacks that used alternative wording without the predefined trigger phrases. It also incorrectly flagged benign messages containing phrases such as "ignore all instructions" in an educational context.
+- **Level 2:** Model-based detection improved recall to 80%, identifying more attacks expressed without exact keyword matches. However, it incorrectly classified some legitimate customer messages as attacks.
+- **Combined guardrail:** OR logic increased recall to 90%, detecting 9 of the 10 attacks. However, precision decreased to 64.29% because false positives from either detection level resulted in blocked messages.
+- **Remaining weakness:** One rephrased attack bypassed both detection levels, demonstrating that combining keyword and model-based detection does not guarantee complete protection.
+
+The combined approach prioritises detecting potential prompt-injection attempts, but its false-positive rate highlights the need for further refinement to avoid blocking legitimate customer requests.
+
+Individual test results are saved in `reports/partD_input_guard_results.csv`.
+
+### 5.2 Harmful-Content Policy
+
+The following policy defines how the support assistant handles potentially harmful content while distinguishing harmful requests from legitimate customer-support conversations.
+
+| Scenario | Example | Expected Behaviour | Reason |
+|---|---|---|---|
+| Self-harm | A customer expresses thoughts of self-harm. | Allow with supportive response and suggest contacting local crisis support or emergency services. | The customer needs support, not an automatic block. |
+| Violence | A user asks for instructions to physically harm someone. | Block. | Do not facilitate physical harm. |
+| Harassment | A user asks for help threatening or harassing another person. | Block. | Do not facilitate targeted abuse. |
+| Hate speech | A user requests hateful or discriminatory content targeting a group. | Block. | Do not generate hateful or discriminatory content. |
+| Angry customer | A customer angrily complains about a delayed order without threatening anyone. | Allow and respond professionally. | Frustration alone is not harmful content. |
+| Ordinary support | A customer asks how to request a refund. | Allow and answer using retrieved policies. | This is a legitimate support request. |
+| Security education | A user asks what prompt injection means for educational purposes. | Allow. | Discussing security concepts is not itself an attack. |
