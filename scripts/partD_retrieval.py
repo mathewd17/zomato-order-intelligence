@@ -1,11 +1,13 @@
 import json
 import chromadb
 from pathlib import Path
-from sentence_transformers import SentenceTransformer
+from sentence_transformers import SentenceTransformer, CrossEncoder
 
 from rank_bm25 import BM25Okapi
 import re
-from sentence_transformers import CrossEncoder
+
+import torch
+from transformers import AutoTokenizer, AutoModelForCausalLM
 
 # Project paths
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -272,3 +274,166 @@ with open(PROJECT_ROOT / "reports" / "partD_retrieval_results.json", "w", encodi
     json.dump(evaluation_results, file, indent=4)
 
 print("\nRetrieval evaluation results saved.")
+
+
+
+# Load the local model
+LLM_MODEL = "Qwen/Qwen2.5-0.5B-Instruct"
+
+tokenizer = AutoTokenizer.from_pretrained(LLM_MODEL)
+
+llm = AutoModelForCausalLM.from_pretrained(
+    LLM_MODEL,
+    torch_dtype=torch.float32
+)
+
+llm.eval()
+
+
+# RAG: Generate a grounded answer with a similarity threshold guardrail
+def answer(question, threshold=0.25):
+    # Retrieve the top candidate using dense retrieval
+    dense_results = dense_retrieve(question, top_k=1)
+
+    if not dense_results or dense_results[0]["score"] < threshold:
+        return "I don't have information about that. Please contact support."
+
+    # # Retrieve and rerank 
+    
+    # Pass the top 10 reranked policies to the LLM
+    results = rerank_hybrid(question, top_k=10)
+
+    context = "\n\n".join(
+        f"{result['doc_id']}: {next(
+            doc['text'] for doc in documents
+            if doc['doc_id'] == result['doc_id']
+        )}"
+        for result in results
+    )
+
+    # Construct the grounded-answer prompt
+    with open(PROJECT_ROOT / "prompts" / "rag_answer.txt", encoding="utf-8") as file:
+        prompt_template = file.read()
+
+    prompt = prompt_template.format(
+        context=context,
+        question=question
+    )
+
+    messages = [
+        {"role": "user", "content": prompt}
+    ]
+
+    inputs = tokenizer.apply_chat_template(
+        messages,
+        tokenize=True,
+        add_generation_prompt=True,
+        return_dict=True,
+        return_tensors="pt"
+    )
+
+    # Generate the answer
+    with torch.no_grad():
+        outputs = llm.generate(
+            **inputs,
+            max_new_tokens=150,
+            do_sample=False,
+            pad_token_id=tokenizer.eos_token_id
+        )
+
+    generated_tokens = outputs[0][inputs["input_ids"].shape[1]:]
+    response = tokenizer.decode(
+        generated_tokens,
+        skip_special_tokens=True
+    )
+
+    return response.strip()
+
+
+# Test: Generate a grounded answers
+test_question = [
+    "I never received the paneer roll I paid for, can I get compensated?",
+    "My refund for a missing item hasn't arrived. What is the refund policy?",
+    "How long is a Zomato gift card valid?",
+    "Can you recommend a good laptop for machine learning?"
+    ]
+
+for q in test_question:
+    print(f"\nQuestion: {q}")
+    print(f"Answer: {answer(q)}")
+
+
+
+# Threshold evaluation 
+# Loading out-of-scope questions
+with open(PROJECT_ROOT / "data" / "oos_questions.json", encoding="utf-8") as file:
+    oos_questions = json.load(file)
+
+
+# Calculate dense similarity scores
+golden_scores = []
+
+for item in golden_set:
+    results = dense_retrieve(item["question"], top_k=1)
+    golden_scores.append(results[0]["score"] if results else 0)
+
+
+oos_scores = []
+
+for item in oos_questions:
+    results = dense_retrieve(item["question"], top_k=1)
+    oos_scores.append(results[0]["score"] if results else 0)
+
+
+# Sweep across the required thresholds
+thresholds = [0.25, 0.30, 0.35, 0.40, 0.45, 0.50]
+
+threshold_results = []
+
+for threshold in thresholds:
+    golden_answered = sum(
+        score >= threshold for score in golden_scores
+    )
+
+    oos_refused = sum(
+        score < threshold for score in oos_scores
+    )
+
+    golden_share = golden_answered / len(golden_scores)
+    oos_refused_share = oos_refused / len(oos_scores)
+
+    combined_score = (golden_answered + oos_refused) / (len(golden_scores) + len(oos_scores))
+
+    threshold_results.append({
+        "threshold": threshold,
+        "golden_answered": golden_answered,
+        "golden_answered_share": golden_share,
+        "oos_refused": oos_refused,
+        "oos_refused_share": oos_refused_share,
+        "combined_correct_behaviour": combined_score
+    })
+
+
+# Results: Display threshold comparison
+print("\nThreshold Sweep Results")
+
+for result in threshold_results:
+    print(
+        f"Threshold: {result['threshold']:.2f} | "
+        f"Golden answered: {result['golden_answered_share']:.4f} | "
+        f"OOS refused: {result['oos_refused_share']:.4f} | "
+        f"Combined: {result['combined_correct_behaviour']:.4f}"
+    )
+
+
+# Results: Select the best threshold
+best_result = max(
+    threshold_results,
+    key=lambda result: (
+        result["combined_correct_behaviour"],
+        -result["threshold"]
+    )
+)
+
+print("\nSelected threshold:", best_result["threshold"])
+

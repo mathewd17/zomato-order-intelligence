@@ -199,3 +199,58 @@ Dense retrieval ranked the expected policy 10th, whereas BM25 ranked it 1st. Hyb
 This query contains the exact policy identifier. BM25 performs particularly well because its tokenizer separates the identifier into searchable terms (`zpol`, `gc`, and `04`). Dense retrieval does not benefit as strongly from this exact identifier match. Combining dense and keyword retrieval through RRF improves the ranking, while cross-encoder reranking places the expected policy first.
 
 These examples demonstrate why combining semantic and keyword-based retrieval is useful: dense retrieval can capture semantic similarity, while BM25 can identify exact terminology and policy identifiers.
+
+## 4. Grounded answers and a similarity-threshold guardrail
+
+### 4.1 Similarity Threshold Evaluation
+
+The similarity threshold was evaluated using 16 golden questions and 8 out-of-scope (OOS) questions. Dense cosine similarity was used to determine whether a question should pass the retrieval guardrail.
+
+Six thresholds were tested as required.
+
+| Threshold | Golden Answered Share | OOS Refused Share | Combined Correct Behaviour |
+|---:|---:|---:|---:|
+| 0.25 | 1.0000 | 0.7500 | 0.9167 |
+| 0.30 | 1.0000 | 0.7500 | 0.9167 |
+| 0.35 | 0.8125 | 0.8750 | 0.8333 |
+| 0.40 | 0.7500 | 1.0000 | 0.8333 |
+| 0.45 | 0.6875 | 1.0000 | 0.7917 |
+| 0.50 | 0.3750 | 1.0000 | 0.5833 |
+
+The threshold of 0.25 was selected because it achieved the highest combined correct behaviour score of 0.9167 (91.67%). The threshold of 0.30 achieved the same score, but the lower threshold was selected as required by the tie-breaking rule.
+
+At 0.25, all 16 golden questions passed the threshold, while 6 of the 8 OOS questions were correctly refused.
+
+A threshold that is too low can allow unsupported questions to pass the guardrail, potentially resulting in ungrounded answers. A threshold that is too high can reject legitimate customer questions, reducing answer coverage. The selected threshold balances these two outcomes on the evaluation dataset.
+### 4.2 Grounded Answer Generation
+
+The grounded answer generation uses the local `Qwen2.5-0.5B-Instruct` model through Hugging Face Transformers.
+
+The prompt template is defined in `prompts/rag_answer.txt`. It establishes the assistant's role as a Zomato policy assistant and includes the instruction:
+
+> Answer only using the context below. If the answer is not in the context, say you do not know.
+
+The `answer(question)` function uses the Hybrid + Cross-Encoder retriever selected in Task 3. The top 10 reranked policy documents are provided as context to the language model, which generates the response using greedy decoding.
+
+### 4.3 Out-of-Scope Question Handling
+
+Eight out-of-scope questions were created in `data/oos_questions.json`, covering both near-domain and far-domain topics.
+
+Before generating an answer, the function checks the highest dense cosine similarity against the selected threshold of 0.25.
+
+If the similarity is below the threshold, the language model is not invoked, and the function returns the following response:
+
+`I don't have information about that. Please contact support.`
+
+### 4.4 Manual Answer Verification
+
+A few additional questions were tested to verify the answer-generation and out-of-scope handling.
+
+| Question | Observed Behaviour |
+|---|---|
+| I never received the paneer roll I paid for, can I get compensated? | Retrieved refund policy information, but included an unsupported assumption about refund eligibility. |
+| My refund for a missing item hasn't arrived. What is the refund policy? | Generated an answer, but retrieved a cancellation-refund policy instead of the missing-item policy. |
+| How long is a Zomato gift card valid? | Correctly stated that the gift card is valid for 12 months. |
+| Can you recommend a good laptop for machine learning? | Correctly returned the configured out-of-scope refusal message. |
+
+These tests demonstrate that the assistant can generate policy-based answers and refuse unsupported questions. However, they also expose a retrieval limitation: semantically related but incorrect policies can still be retrieved and passed to the language model. This remains a limitation of the current implementation.
