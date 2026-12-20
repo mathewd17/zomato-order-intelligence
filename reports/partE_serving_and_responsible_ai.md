@@ -617,7 +617,7 @@ The structured prediction logs therefore exclude raw request bodies, personal in
 - **Pseudonymisation:** Replacing identifying information with artificial identifiers while retaining the possibility of re-identification using separately stored information.
 - **Anonymisation:** Irreversibly removing identifying information so that an individual cannot reasonably be re-identified.
 
-### 6.4 Human Oversight Policy
+### 6.3 Human Oversight Policy
 
 The cancellation-risk model supports operational decisions but does not independently determine customer actions. Orders are divided into three risk bands using the selected cost-based threshold of 0.12 and a higher-risk threshold of 0.50.
 
