@@ -1,0 +1,22 @@
+# Git files
+.git/
+.gitignore
+
+# Python virtual environment and cache
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+
+# Environment secrets
+.env
+
+# Development tools
+.vscode/
+
+# Runtime logs
+logs/*.jsonl
+
+# Experiments
+experiments/
