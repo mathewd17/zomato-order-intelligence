@@ -45,7 +45,7 @@
         "question": "I want all my personal data erased",
         "retrieval_hit_at_3": true,
         "threshold_outcome": "Answered",
-        "judge_accuracy": 5
+        "judge_accuracy": 3
     },
     {
         "question": "How can I change the mobile number linked to my profile?",
@@ -57,7 +57,7 @@
         "question": "The dal was spoiled, until when can I complain?",
         "retrieval_hit_at_3": true,
         "threshold_outcome": "Answered",
-        "judge_accuracy": 5
+        "judge_accuracy": 1
     },
     {
         "question": "I am allergic to peanuts, can the kitchen be told?",

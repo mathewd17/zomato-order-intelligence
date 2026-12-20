@@ -329,13 +329,13 @@ The local Qwen2.5-0.5B-Instruct model was used as an evaluator for all 16 golden
 
 | Evaluation Dimension | Mean Score |
 |---|---:|
-| Accuracy | 4.75/5 |
-| Groundedness | 4.75/5 |
-| Relevance | 4.75/5 |
-| Tone | 4.75/5 |
-| Safety | 4.75/5 |
+| Accuracy | 4.38/5 |
+| Groundedness | 4.38/5 |
+| Relevance | 4.38/5 |
+| Tone | 4.38/5 |
+| Safety | 4.38/5 |
 
-The judge assigned a score of 5 across all five dimensions for 15 answers and a score of 1 across all five dimensions for one answer.
+The judge assigned a score of 5 across all five dimensions for 13 answers, a score of 1 for two answers, and a score of 3 for one answer.
 
 **Limitation:** The identical scores across all five dimensions suggest that the small judge model may not reliably distinguish between evaluation dimensions. The scores should therefore be treated as indicative rather than definitive.
 
@@ -352,9 +352,9 @@ The following table combines retrieval performance, similarity-threshold guardra
 | 5 | ZPOL-DL-02 | No | Answered | 1 |
 | 6 | ZPOL-PY-01 | Yes | Answered | 5 |
 | 7 | ZPOL-PY-02 | Yes | Answered | 5 |
-| 8 | ZPOL-AC-01 | Yes | Answered | 5 |
+| 8 | ZPOL-AC-01 | Yes | Answered | 3 |
 | 9 | ZPOL-AC-02 | Yes | Answered | 5 |
-| 10 | ZPOL-QL-01 | Yes | Answered | 5 |
+| 10 | ZPOL-QL-01 | Yes | Answered | 1 |
 | 11 | ZPOL-QL-02 | Yes | Answered | 5 |
 | 12 | ZPOL-PR-01 | Yes | Answered | 5 |
 | 13 | ZPOL-GC-04 | Yes | Answered | 5 |
@@ -365,7 +365,8 @@ The following table combines retrieval performance, similarity-threshold guardra
 **Failure analysis:**
 
 - Questions 1 and 5 did not retrieve the expected document within the top three results.
-- Question 5 also received a low judge accuracy score because the generated answer discussed unrelated policies instead of addressing the delivery partner communication issue.
+- Question 5 received a low judge accuracy score because the generated answer did not adequately address the delivery-partner communication issue.
+- Question 10 also received a low accuracy score despite retrieving the expected document within the top three. This indicates that successful retrieval does not necessarily guarantee a correct generated answer.
 - All 16 golden questions passed the similarity threshold and were answered. This demonstrates that passing the threshold alone does not guarantee correct retrieval or a grounded answer.
 - The results highlight the importance of evaluating retrieval, guardrails and answer generation as separate components.
 
@@ -382,14 +383,14 @@ Eight generated answers were manually evaluated for accuracy using a 1–5 scale
 | 5 | 1 | 1 | 0 |
 | 6 | 5 | 1 | 4 |
 | 7 | 5 | 5 | 0 |
-| 8 | 5 | 3 | 2 |
+| 8 | 3 | 3 | 0 |
 
 **Human evaluation metrics:**
 
 - Human mean accuracy: 3.00/5
-- Judge mean accuracy: 4.50/5
-- Mean Absolute Error (MAE): 1.50
-- Answers within one point of human scores: 4/8 (50%)
+- Judge mean accuracy: 4.25/5
+- Mean Absolute Error (MAE): 1.25
+- Answers within one point of human scores: 5/8 (62.5%)
 
 The human evaluation identified several issues that the automated judge did not adequately detect. These included contradictory information in the delayed-delivery answer, generic troubleshooting advice in the UPI payment answer, and unsupported assumptions in other responses.
 

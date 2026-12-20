@@ -4,13 +4,13 @@
 # Python cache
 __pycache__/
 *.pyc
+*.egg-info/
 
 # Secrets
 .env
 
 # Runtime files
 logs/*.jsonl
-chroma_store/
 
 # VS Code settings
 .vscode/

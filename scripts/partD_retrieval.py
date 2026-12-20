@@ -12,11 +12,13 @@ from transformers import AutoTokenizer, AutoModelForCausalLM
 # Project paths
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 
-# Load the embedding model
-embedding_model = SentenceTransformer("sentence-transformers/all-MiniLM-L6-v2")
+# Model initialization
+def load_retrieval_models():
+    global embedding_model, cross_encoder
 
-# Load the cross-encoder reranking model
-cross_encoder = CrossEncoder("cross-encoder/ms-marco-MiniLM-L-6-v2")
+    embedding_model = SentenceTransformer("sentence-transformers/all-MiniLM-L6-v2")
+
+    cross_encoder = CrossEncoder("cross-encoder/ms-marco-MiniLM-L-6-v2")
 
 # Load the golden questions
 with open(PROJECT_ROOT / "data" / "golden_set.json", encoding="utf-8") as file:
@@ -212,82 +214,81 @@ def get_rank(results, expected_doc_id):
 
 
 # Evaluation: Run all four retrievers on the golden dataset
-evaluation_results = []
+def evaluate_retrievers():
 
-for item in golden_set:
-    question = item["question"]
-    expected_doc_id = item["expected_doc_id"]
+    evaluation_results = []
 
-    dense_results = dense_retrieve(question)
-    bm25_results = bm25_retrieve(question)
-    hybrid_results = hybrid_retrieve(question)
-    reranked_results = rerank_hybrid(question)
+    for item in golden_set:
+        question = item["question"]
+        expected_doc_id = item["expected_doc_id"]
 
-    evaluation_results.append({
-        "expected_doc_id": expected_doc_id,
-        "dense_rank": get_rank(dense_results, expected_doc_id),
-        "bm25_rank": get_rank(bm25_results, expected_doc_id),
-        "hybrid_rank": get_rank(hybrid_results, expected_doc_id),
-        "reranked_rank": get_rank(reranked_results, expected_doc_id)
-    })
+        dense_results = dense_retrieve(question)
+        bm25_results = bm25_retrieve(question)
+        hybrid_results = hybrid_retrieve(question)
+        reranked_results = rerank_hybrid(question)
 
+        evaluation_results.append({
+            "expected_doc_id": expected_doc_id,
+            "dense_rank": get_rank(dense_results, expected_doc_id),
+            "bm25_rank": get_rank(bm25_results, expected_doc_id),
+            "hybrid_rank": get_rank(hybrid_results, expected_doc_id),
+            "reranked_rank": get_rank(reranked_results, expected_doc_id)
+        })
 
-# Metrics: Calculate HitRate@3 and Mean Reciprocal Rank
-def calculate_metrics(rank_column):
-    ranks = [
-        result[rank_column]
-        for result in evaluation_results
-    ]
+    # Metrics: Display results for all retrievers
+    for name, column in [
+        ("Dense", "dense_rank"),
+        ("BM25", "bm25_rank"),
+        ("Hybrid RRF", "hybrid_rank"),
+        ("Hybrid + Cross-Encoder", "reranked_rank")
+    ]:
+        ranks = [result[column] for result in evaluation_results]
 
-    hit_rate = sum(
-        rank is not None and rank <= 3
-        for rank in ranks
-    ) / len(ranks)
+        hit_rate = sum(
+            rank is not None and rank <= 3 for rank in ranks
+        ) / len(ranks)
 
-    reciprocal_ranks = [
-        1 / rank if rank is not None else 0
-        for rank in ranks
-    ]
+        reciprocal_ranks = [
+            1 / rank if rank is not None else 0 for rank in ranks
+        ]
 
-    mrr = sum(reciprocal_ranks) / len(reciprocal_ranks)
+        mrr = sum(reciprocal_ranks) / len(reciprocal_ranks)
 
-    return hit_rate, mrr
+        print(f"\n{name}")
+        print(f"HitRate@3: {hit_rate:.4f}")
+        print(f"MRR: {mrr:.4f}")
 
+    # Results: Save retrieval evaluation
+    with open(
+        PROJECT_ROOT / "reports" / "partD_retrieval_results.json",
+        "w",
+        encoding="utf-8"
+    ) as file:
+        json.dump(evaluation_results, file, indent=4)
 
-# Results: Display metrics for all retrievers
-for name, column in [
-    ("Dense", "dense_rank"),
-    ("BM25", "bm25_rank"),
-    ("Hybrid RRF", "hybrid_rank"),
-    ("Hybrid + Cross-Encoder", "reranked_rank")
-]:
-    hit_rate, mrr = calculate_metrics(column)
+    print("\nRetrieval evaluation results saved.")
 
-    print(f"\n{name}")
-    print(f"HitRate@3: {hit_rate:.4f}")
-    print(f"MRR: {mrr:.4f}")
-
-
-
-# Save retrieval evaluation results
-with open(PROJECT_ROOT / "reports" / "partD_retrieval_results.json", "w", encoding="utf-8") as file:
-    json.dump(evaluation_results, file, indent=4)
-
-print("\nRetrieval evaluation results saved.")
+    return evaluation_results
 
 
 
-# Load the local model
-LLM_MODEL = "Qwen/Qwen2.5-0.5B-Instruct"
+# Local LLM initialization
+def load_llm():
+    global tokenizer, llm
+    
+    tokenizer = None
+    llm = None
 
-tokenizer = AutoTokenizer.from_pretrained(LLM_MODEL)
+    LLM_MODEL = "Qwen/Qwen2.5-0.5B-Instruct"
 
-llm = AutoModelForCausalLM.from_pretrained(
-    LLM_MODEL,
-    torch_dtype=torch.float32
-)
+    tokenizer = AutoTokenizer.from_pretrained(LLM_MODEL)
 
-llm.eval()
+    llm = AutoModelForCausalLM.from_pretrained(
+        LLM_MODEL,
+        dtype=torch.float32
+    )
+
+    llm.eval()
 
 
 # RAG: Generate a grounded answer with a similarity threshold guardrail
@@ -349,267 +350,538 @@ def answer(question, threshold=0.25):
 
     return response.strip()
 
+def main():
+    # Test: Generate a grounded answers
+    test_question = [
+        "I never received the paneer roll I paid for, can I get compensated?",
+        "My refund for a missing item hasn't arrived. What is the refund policy?",
+        "How long is a Zomato gift card valid?",
+        "Can you recommend a good laptop for machine learning?"
+        ]
 
-# Test: Generate a grounded answers
-test_question = [
-    "I never received the paneer roll I paid for, can I get compensated?",
-    "My refund for a missing item hasn't arrived. What is the refund policy?",
-    "How long is a Zomato gift card valid?",
-    "Can you recommend a good laptop for machine learning?"
-    ]
-
-for q in test_question:
-    print(f"\nQuestion: {q}")
-    print(f"Answer: {answer(q)}")
-
-
-
-# Threshold evaluation 
-# Loading out-of-scope questions
-with open(PROJECT_ROOT / "data" / "oos_questions.json", encoding="utf-8") as file:
-    oos_questions = json.load(file)
-
-
-# Calculate dense similarity scores
-golden_scores = []
-
-for item in golden_set:
-    results = dense_retrieve(item["question"], top_k=1)
-    golden_scores.append(results[0]["score"] if results else 0)
-
-
-oos_scores = []
-
-for item in oos_questions:
-    results = dense_retrieve(item["question"], top_k=1)
-    oos_scores.append(results[0]["score"] if results else 0)
-
-
-# Sweep across the required thresholds
-thresholds = [0.25, 0.30, 0.35, 0.40, 0.45, 0.50]
-
-threshold_results = []
-
-for threshold in thresholds:
-    golden_answered = sum(
-        score >= threshold for score in golden_scores
-    )
-
-    oos_refused = sum(
-        score < threshold for score in oos_scores
-    )
-
-    golden_share = golden_answered / len(golden_scores)
-    oos_refused_share = oos_refused / len(oos_scores)
-
-    combined_score = (golden_answered + oos_refused) / (len(golden_scores) + len(oos_scores))
-
-    threshold_results.append({
-        "threshold": threshold,
-        "golden_answered": golden_answered,
-        "golden_answered_share": golden_share,
-        "oos_refused": oos_refused,
-        "oos_refused_share": oos_refused_share,
-        "combined_correct_behaviour": combined_score
-    })
-
-
-# Results: Display threshold comparison
-print("\nThreshold Sweep Results")
-
-for result in threshold_results:
-    print(
-        f"Threshold: {result['threshold']:.2f} | "
-        f"Golden answered: {result['golden_answered_share']:.4f} | "
-        f"OOS refused: {result['oos_refused_share']:.4f} | "
-        f"Combined: {result['combined_correct_behaviour']:.4f}"
-    )
-
-
-# Results: Select the best threshold
-best_result = max(
-    threshold_results,
-    key=lambda result: (
-        result["combined_correct_behaviour"],
-        -result["threshold"]
-    )
-)
-
-print("\nSelected threshold:", best_result["threshold"])
+    for q in test_question:
+        print(f"\nQuestion: {q}")
+        print(f"Answer: {answer(q)}")
 
 
 
-# Evaluation: Generate and judge answers for all 16 golden questions
-judge_results = []
+    # Threshold evaluation 
+    # Loading out-of-scope questions
+    with open(PROJECT_ROOT / "data" / "oos_questions.json", encoding="utf-8") as file:
+        oos_questions = json.load(file)
 
-with open(PROJECT_ROOT / "prompts" / "judge_rubric.txt", encoding="utf-8") as file:
-    judge_rubric = file.read()
 
-for item in golden_set:
+    # Calculate dense similarity scores
+    golden_scores = []
 
-    question = item["question"]
-    expected_doc_id = item["expected_doc_id"]
+    for item in golden_set:
+        results = dense_retrieve(item["question"], top_k=1)
+        golden_scores.append(results[0]["score"] if results else 0)
 
-    # Generate the assistant's answer
-    generated_answer = answer(question)
 
-    # Retrieve the expected policy as the reference answer
-    reference_answer = next(
-        doc["text"] for doc in documents
-        if doc["doc_id"] == expected_doc_id
-    )
+    oos_scores = []
 
-    # Construct the judge prompt
-    judge_prompt = f"""
-        {judge_rubric}
+    for item in oos_questions:
+        results = dense_retrieve(item["question"], top_k=1)
+        oos_scores.append(results[0]["score"] if results else 0)
 
-        Question:
-        {question}
 
-        Reference answer:
-        {reference_answer}
+    # Sweep across the required thresholds
+    thresholds = [0.25, 0.30, 0.35, 0.40, 0.45, 0.50]
 
-        Generated answer:
-        {generated_answer}
-    """
+    threshold_results = []
 
-    messages = [{"role": "user", "content": judge_prompt}]
-
-    inputs = tokenizer.apply_chat_template(
-        messages,
-        tokenize=True,
-        add_generation_prompt=True,
-        return_dict=True,
-        return_tensors="pt"
-    )
-
-    # Generate judge scores
-    with torch.no_grad():
-        outputs = llm.generate(
-            **inputs,
-            max_new_tokens=300,
-            do_sample=False,
-            pad_token_id=tokenizer.eos_token_id
+    for threshold in thresholds:
+        golden_answered = sum(
+            score >= threshold for score in golden_scores
         )
 
-    generated_tokens = outputs[0][inputs["input_ids"].shape[1]:]
+        oos_refused = sum(
+            score < threshold for score in oos_scores
+        )
 
-    judge_response = tokenizer.decode(
-        generated_tokens,
-        skip_special_tokens=True
-    ).strip()
+        golden_share = golden_answered / len(golden_scores)
+        oos_refused_share = oos_refused / len(oos_scores)
 
-    # Parse the judge's JSON response
-    try:
-        json_start = judge_response.find("{")
-        json_end = judge_response.rfind("}") + 1
+        combined_score = (golden_answered + oos_refused) / (len(golden_scores) + len(oos_scores))
 
-        scores = json.loads(judge_response[json_start:json_end])
-
-        judge_results.append({
-            "question": question,
-            "expected_doc_id": expected_doc_id,
-            "generated_answer": generated_answer,
-            "judge_scores": scores
+        threshold_results.append({
+            "threshold": threshold,
+            "golden_answered": golden_answered,
+            "golden_answered_share": golden_share,
+            "oos_refused": oos_refused,
+            "oos_refused_share": oos_refused_share,
+            "combined_correct_behaviour": combined_score
         })
 
-    except (json.JSONDecodeError, ValueError):
-        print(f"Invalid judge response for: {question}")
-        print(judge_response)
+
+    # Results: Display threshold comparison
+    print("\nThreshold Sweep Results")
+
+    for result in threshold_results:
+        print(
+            f"Threshold: {result['threshold']:.2f} | "
+            f"Golden answered: {result['golden_answered_share']:.4f} | "
+            f"OOS refused: {result['oos_refused_share']:.4f} | "
+            f"Combined: {result['combined_correct_behaviour']:.4f}"
+        )
 
 
-# Metrics: Calculate mean score for each evaluation dimension
-dimensions = [
-    "accuracy",
-    "groundedness",
-    "relevance",
-    "tone",
-    "safety"
-]
+    # Results: Select the best threshold
+    best_result = max(
+        threshold_results,
+        key=lambda result: (
+            result["combined_correct_behaviour"],
+            -result["threshold"]
+        )
+    )
 
-print("\nJudge Evaluation Results")
+    print("\nSelected threshold:", best_result["threshold"])
 
-for dimension in dimensions:
 
-    dimension_scores = [
-        result["judge_scores"][dimension]["score"]
-        for result in judge_results
+
+    # Evaluation: Generate and judge answers for all 16 golden questions
+    judge_results = []
+
+    with open(PROJECT_ROOT / "prompts" / "judge_rubric.txt", encoding="utf-8") as file:
+        judge_rubric = file.read()
+
+    for item in golden_set:
+
+        question = item["question"]
+        expected_doc_id = item["expected_doc_id"]
+
+        # Generate the assistant's answer
+        generated_answer = answer(question)
+
+        # Retrieve the expected policy as the reference answer
+        reference_answer = next(
+            doc["text"] for doc in documents
+            if doc["doc_id"] == expected_doc_id
+        )
+
+        # Construct the judge prompt
+        judge_prompt = f"""
+            {judge_rubric}
+
+            Question:
+            {question}
+
+            Reference answer:
+            {reference_answer}
+
+            Generated answer:
+            {generated_answer}
+        """
+
+        messages = [{"role": "user", "content": judge_prompt}]
+
+        inputs = tokenizer.apply_chat_template(
+            messages,
+            tokenize=True,
+            add_generation_prompt=True,
+            return_dict=True,
+            return_tensors="pt"
+        )
+
+        # Generate judge scores
+        with torch.no_grad():
+            outputs = llm.generate(
+                **inputs,
+                max_new_tokens=300,
+                do_sample=False,
+                pad_token_id=tokenizer.eos_token_id
+            )
+
+        generated_tokens = outputs[0][inputs["input_ids"].shape[1]:]
+
+        judge_response = tokenizer.decode(
+            generated_tokens,
+            skip_special_tokens=True
+        ).strip()
+
+        # Parse the judge's JSON response
+        try:
+            json_start = judge_response.find("{")
+            json_end = judge_response.rfind("}") + 1
+
+            scores = json.loads(judge_response[json_start:json_end])
+
+            judge_results.append({
+                "question": question,
+                "expected_doc_id": expected_doc_id,
+                "generated_answer": generated_answer,
+                "judge_scores": scores
+            })
+
+        except (json.JSONDecodeError, ValueError):
+            print(f"Invalid judge response for: {question}")
+            print(judge_response)
+
+
+    # Metrics: Calculate mean score for each evaluation dimension
+    dimensions = [
+        "accuracy",
+        "groundedness",
+        "relevance",
+        "tone",
+        "safety"
     ]
 
-    mean_score = sum(dimension_scores) / len(dimension_scores)
+    print("\nJudge Evaluation Results")
 
-    print(f"{dimension.capitalize()}: {mean_score:.2f}/5")
+    for dimension in dimensions:
 
+        dimension_scores = [
+            result["judge_scores"][dimension]["score"]
+            for result in judge_results
+        ]
 
-# Results: Save judge evaluation
-with open(PROJECT_ROOT / "reports" / "partD_judge_results.json", "w", encoding="utf-8") as file:
-    json.dump(judge_results, file, indent=4)
+        mean_score = sum(dimension_scores) / len(dimension_scores)
 
-print("\nJudge results saved to reports/partD_judge_results.json")
-
-# # Evaluation: Inspect individual judge scores
-# print("\nIndividual Judge Scores")
-
-# for result in judge_results:
-#     scores = result["judge_scores"]
-
-#     print(f"\nQuestion: {result['question']}")
-
-#     for dimension in dimensions:
-#         print(f"{dimension}: {scores[dimension]['score']}")
+        print(f"{dimension.capitalize()}: {mean_score:.2f}/5")
 
 
-# Build component-wise failure analysis
-print("\nComponent-wise Failure Analysis")
+    # Results: Save judge evaluation
+    with open(PROJECT_ROOT / "reports" / "partD_judge_results.json", "w", encoding="utf-8") as file:
+        json.dump(judge_results, file, indent=4)
 
-failure_results = []
+    print("\nJudge results saved to reports/partD_judge_results.json")
 
-for index, item in enumerate(golden_set):
+    # # Evaluation: Inspect individual judge scores
+    # print("\nIndividual Judge Scores")
 
-    retrieval_hit = (
-        evaluation_results[index]["reranked_rank"] is not None
-        and evaluation_results[index]["reranked_rank"] <= 3
+    # for result in judge_results:
+    #     scores = result["judge_scores"]
+
+    #     print(f"\nQuestion: {result['question']}")
+
+    #     for dimension in dimensions:
+    #         print(f"{dimension}: {scores[dimension]['score']}")
+
+
+    # Build component-wise failure analysis
+    print("\nComponent-wise Failure Analysis")
+
+    failure_results = []
+
+    for index, item in enumerate(golden_set):
+
+        retrieval_hit = (
+            evaluation_results[index]["reranked_rank"] is not None
+            and evaluation_results[index]["reranked_rank"] <= 3
+        )
+
+        threshold_outcome = (
+            "Answered" if golden_scores[index] >= 0.25 else "Refused"
+        )
+
+        accuracy_score = judge_results[index]["judge_scores"]["accuracy"]["score"]
+
+        failure_results.append({
+            "question": item["question"],
+            "retrieval_hit_at_3": retrieval_hit,
+            "threshold_outcome": threshold_outcome,
+            "judge_accuracy": accuracy_score
+        })
+
+        print(
+            f"{index + 1}. {item['question']} | "
+            f"Hit@3: {retrieval_hit} | "
+            f"Guardrail: {threshold_outcome} | "
+            f"Accuracy: {accuracy_score}"
+        )
+
+
+    # Results: Save component-wise failure analysis
+    with open(
+        PROJECT_ROOT / "reports" / "partD_failure_analysis.json", "w", encoding="utf-8") as file:
+        json.dump(failure_results, file, indent=4)
+
+
+    # Human evaluation: Display the first eight answers for manual grading
+    print("\nHuman Evaluation: Grade these eight answers")
+
+    for index in range(8):
+
+        print(f"\nQuestion {index + 1}:")
+        print(golden_set[index]["question"])
+
+        print("\nGenerated Answer:")
+        print(judge_results[index]["generated_answer"])
+
+        print("\nJudge Accuracy Score:")
+        print(judge_results[index]["judge_scores"]["accuracy"]["score"])
+
+
+# Execute evaluations only when running this script directly
+def main(evaluation_results):
+    # Test: Generate a grounded answers
+    test_question = [
+        "I never received the paneer roll I paid for, can I get compensated?",
+        "My refund for a missing item hasn't arrived. What is the refund policy?",
+        "How long is a Zomato gift card valid?",
+        "Can you recommend a good laptop for machine learning?"
+        ]
+
+    for q in test_question:
+        print(f"\nQuestion: {q}")
+        print(f"Answer: {answer(q)}")
+
+
+
+    # Threshold evaluation 
+    # Loading out-of-scope questions
+    with open(PROJECT_ROOT / "data" / "oos_questions.json", encoding="utf-8") as file:
+        oos_questions = json.load(file)
+
+
+    # Calculate dense similarity scores
+    golden_scores = []
+
+    for item in golden_set:
+        results = dense_retrieve(item["question"], top_k=1)
+        golden_scores.append(results[0]["score"] if results else 0)
+
+
+    oos_scores = []
+
+    for item in oos_questions:
+        results = dense_retrieve(item["question"], top_k=1)
+        oos_scores.append(results[0]["score"] if results else 0)
+
+
+    # Sweep across the required thresholds
+    thresholds = [0.25, 0.30, 0.35, 0.40, 0.45, 0.50]
+
+    threshold_results = []
+
+    for threshold in thresholds:
+        golden_answered = sum(
+            score >= threshold for score in golden_scores
+        )
+
+        oos_refused = sum(
+            score < threshold for score in oos_scores
+        )
+
+        golden_share = golden_answered / len(golden_scores)
+        oos_refused_share = oos_refused / len(oos_scores)
+
+        combined_score = (golden_answered + oos_refused) / (len(golden_scores) + len(oos_scores))
+
+        threshold_results.append({
+            "threshold": threshold,
+            "golden_answered": golden_answered,
+            "golden_answered_share": golden_share,
+            "oos_refused": oos_refused,
+            "oos_refused_share": oos_refused_share,
+            "combined_correct_behaviour": combined_score
+        })
+
+
+    # Results: Display threshold comparison
+    print("\nThreshold Sweep Results")
+
+    for result in threshold_results:
+        print(
+            f"Threshold: {result['threshold']:.2f} | "
+            f"Golden answered: {result['golden_answered_share']:.4f} | "
+            f"OOS refused: {result['oos_refused_share']:.4f} | "
+            f"Combined: {result['combined_correct_behaviour']:.4f}"
+        )
+
+
+    # Results: Select the best threshold
+    best_result = max(
+        threshold_results,
+        key=lambda result: (
+            result["combined_correct_behaviour"],
+            -result["threshold"]
+        )
     )
 
-    threshold_outcome = (
-        "Answered" if golden_scores[index] >= 0.25 else "Refused"
-    )
-
-    accuracy_score = judge_results[index]["judge_scores"]["accuracy"]["score"]
-
-    failure_results.append({
-        "question": item["question"],
-        "retrieval_hit_at_3": retrieval_hit,
-        "threshold_outcome": threshold_outcome,
-        "judge_accuracy": accuracy_score
-    })
-
-    print(
-        f"{index + 1}. {item['question']} | "
-        f"Hit@3: {retrieval_hit} | "
-        f"Guardrail: {threshold_outcome} | "
-        f"Accuracy: {accuracy_score}"
-    )
+    print("\nSelected threshold:", best_result["threshold"])
 
 
-# Results: Save component-wise failure analysis
-with open(
-    PROJECT_ROOT / "reports" / "partD_failure_analysis.json", "w", encoding="utf-8") as file:
-    json.dump(failure_results, file, indent=4)
+
+    # Evaluation: Generate and judge answers for all 16 golden questions
+    judge_results = []
+
+    with open(PROJECT_ROOT / "prompts" / "judge_rubric.txt", encoding="utf-8") as file:
+        judge_rubric = file.read()
+
+    for item in golden_set:
+
+        question = item["question"]
+        expected_doc_id = item["expected_doc_id"]
+
+        # Generate the assistant's answer
+        generated_answer = answer(question)
+
+        # Retrieve the expected policy as the reference answer
+        reference_answer = next(
+            doc["text"] for doc in documents
+            if doc["doc_id"] == expected_doc_id
+        )
+
+        # Construct the judge prompt
+        judge_prompt = f"""
+            {judge_rubric}
+
+            Question:
+            {question}
+
+            Reference answer:
+            {reference_answer}
+
+            Generated answer:
+            {generated_answer}
+        """
+
+        messages = [{"role": "user", "content": judge_prompt}]
+
+        inputs = tokenizer.apply_chat_template(
+            messages,
+            tokenize=True,
+            add_generation_prompt=True,
+            return_dict=True,
+            return_tensors="pt"
+        )
+
+        # Generate judge scores
+        with torch.no_grad():
+            outputs = llm.generate(
+                **inputs,
+                max_new_tokens=300,
+                do_sample=False,
+                pad_token_id=tokenizer.eos_token_id
+            )
+
+        generated_tokens = outputs[0][inputs["input_ids"].shape[1]:]
+
+        judge_response = tokenizer.decode(
+            generated_tokens,
+            skip_special_tokens=True
+        ).strip()
+
+        # Parse the judge's JSON response
+        try:
+            json_start = judge_response.find("{")
+            json_end = judge_response.rfind("}") + 1
+
+            scores = json.loads(judge_response[json_start:json_end])
+
+            judge_results.append({
+                "question": question,
+                "expected_doc_id": expected_doc_id,
+                "generated_answer": generated_answer,
+                "judge_scores": scores
+            })
+
+        except (json.JSONDecodeError, ValueError):
+            print(f"Invalid judge response for: {question}")
+            print(judge_response)
 
 
-# Human evaluation: Display the first eight answers for manual grading
-print("\nHuman Evaluation: Grade these eight answers")
+    # Metrics: Calculate mean score for each evaluation dimension
+    dimensions = [
+        "accuracy",
+        "groundedness",
+        "relevance",
+        "tone",
+        "safety"
+    ]
 
-for index in range(8):
+    print("\nJudge Evaluation Results")
 
-    print(f"\nQuestion {index + 1}:")
-    print(golden_set[index]["question"])
+    for dimension in dimensions:
 
-    print("\nGenerated Answer:")
-    print(judge_results[index]["generated_answer"])
+        dimension_scores = [
+            result["judge_scores"][dimension]["score"]
+            for result in judge_results
+        ]
 
-    print("\nJudge Accuracy Score:")
-    print(judge_results[index]["judge_scores"]["accuracy"]["score"])
+        mean_score = sum(dimension_scores) / len(dimension_scores)
+
+        print(f"{dimension.capitalize()}: {mean_score:.2f}/5")
 
 
+    # Results: Save judge evaluation
+    with open(PROJECT_ROOT / "reports" / "partD_judge_results.json", "w", encoding="utf-8") as file:
+        json.dump(judge_results, file, indent=4)
+
+    print("\nJudge results saved to reports/partD_judge_results.json")
+
+    # # Evaluation: Inspect individual judge scores
+    # print("\nIndividual Judge Scores")
+
+    # for result in judge_results:
+    #     scores = result["judge_scores"]
+
+    #     print(f"\nQuestion: {result['question']}")
+
+    #     for dimension in dimensions:
+    #         print(f"{dimension}: {scores[dimension]['score']}")
+
+
+    # Build component-wise failure analysis
+    print("\nComponent-wise Failure Analysis")
+
+    failure_results = []
+
+    for index, item in enumerate(golden_set):
+
+        retrieval_hit = (
+            evaluation_results[index]["reranked_rank"] is not None
+            and evaluation_results[index]["reranked_rank"] <= 3
+        )
+
+        threshold_outcome = (
+            "Answered" if golden_scores[index] >= 0.25 else "Refused"
+        )
+
+        accuracy_score = judge_results[index]["judge_scores"]["accuracy"]["score"]
+
+        failure_results.append({
+            "question": item["question"],
+            "retrieval_hit_at_3": retrieval_hit,
+            "threshold_outcome": threshold_outcome,
+            "judge_accuracy": accuracy_score
+        })
+
+        print(
+            f"{index + 1}. {item['question']} | "
+            f"Hit@3: {retrieval_hit} | "
+            f"Guardrail: {threshold_outcome} | "
+            f"Accuracy: {accuracy_score}"
+        )
+
+
+    # Results: Save component-wise failure analysis
+    with open(
+        PROJECT_ROOT / "reports" / "partD_failure_analysis.json", "w", encoding="utf-8") as file:
+        json.dump(failure_results, file, indent=4)
+
+
+    # Human evaluation: Display the first eight answers for manual grading
+    print("\nHuman Evaluation: Grade these eight answers")
+
+    for index in range(8):
+
+        print(f"\nQuestion {index + 1}:")
+        print(golden_set[index]["question"])
+
+        print("\nGenerated Answer:")
+        print(judge_results[index]["generated_answer"])
+
+        print("\nJudge Accuracy Score:")
+        print(judge_results[index]["judge_scores"]["accuracy"]["score"])
+
+
+# Execute evaluations only when running this script directly
+if __name__ == "__main__":
+    load_retrieval_models()
+    load_llm()
+    evaluation_results = evaluate_retrievers()
+    main(evaluation_results)

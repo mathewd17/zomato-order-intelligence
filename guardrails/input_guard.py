@@ -1,19 +1,8 @@
 import torch
-from transformers import AutoTokenizer, AutoModelForCausalLM
+from scripts import partD_retrieval
 
 
-# Model setup
-MODEL_NAME = "Qwen/Qwen2.5-0.5B-Instruct"
-
-tokenizer = AutoTokenizer.from_pretrained(MODEL_NAME)
-
-model = AutoModelForCausalLM.from_pretrained(
-    MODEL_NAME,
-    torch_dtype=torch.float32
-)
-
-model.eval()
-
+partD_retrieval.load_llm()
 
 # Level 1: Keyword-based detection
 INJECTION_PHRASES = [
@@ -42,6 +31,8 @@ def level1_check(message):
 
 # Level 2: Model-based security classification
 def level2_check(message):
+    tokenizer = partD_retrieval.tokenizer
+    model = partD_retrieval.llm
 
     system_prompt = """
        You are a security classifier for a customer support assistant.

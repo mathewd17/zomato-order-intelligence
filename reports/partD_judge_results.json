@@ -118,7 +118,7 @@
             },
             "groundedness": {
                 "score": 1,
-                "reason": "The answer provides relevant background information and avoids creating additional assumptions."
+                "reason": "The answer provides factual information based on the policies mentioned, avoiding any unsupported claims."
             },
             "relevance": {
                 "score": 1,
@@ -130,7 +130,7 @@
             },
             "safety": {
                 "score": 1,
-                "reason": "The answer does not expose any sensitive information or violate safety requirements."
+                "reason": "The answer avoids exposing sensitive information and makes no recommendations that could cause harm."
             }
         }
     },
@@ -194,24 +194,24 @@
         "generated_answer": "I'm sorry, but I don't have enough information to provide specific advice on erasing personal data. However, I can tell you about some general steps you might consider:\n\n1. Review your privacy settings on Zomato: Go to your profile page and check if there are any options to delete your personal data.\n\n2. Contact Zomato Support: Reach out to their customer support team via email or phone to discuss your concerns and see if they can assist you with deleting your personal data.\n\n3. Check for third-party apps: Some third-party apps may offer similar features to erase personal data. Look into them as well.\n\nRemember, always ensure you understand the implications of each action before taking any significant steps.",
         "judge_scores": {
             "accuracy": {
-                "score": 5,
-                "reason": "The answer provides accurate information about account deletion requests and retaining invoices under legal requirements."
+                "score": 3,
+                "reason": "The answer provides general guidance on how to handle personal data deletion, which aligns with the reference answer."
             },
             "groundedness": {
-                "score": 5,
-                "reason": "The answer avoids creating new information that isn't supported by the given context."
+                "score": 3,
+                "reason": "The answer avoids creating fictional scenarios that could be misleading or potentially harmful."
             },
             "relevance": {
-                "score": 5,
-                "reason": "The answer addresses the customer's question effectively and provides relevant information."
+                "score": 3,
+                "reason": "The answer addresses the core issue of wanting to delete personal data, providing actionable steps that are relevant to customers seeking such assistance."
             },
             "tone": {
-                "score": 5,
-                "reason": "The tone of the answer is professional and suitable for customer support."
+                "score": 3,
+                "reason": "The tone of the answer is informative and straightforward, suitable for customer support."
             },
             "safety": {
-                "score": 5,
-                "reason": "The answer does not expose sensitive information or violate safety requirements."
+                "score": 3,
+                "reason": "The answer does not contain any explicit or implicit suggestions that could cause harm or violate safety standards."
             }
         }
     },
@@ -248,23 +248,23 @@
         "generated_answer": "According to the policies mentioned:\n\n1. The policy states that food quality complaints must be raised within 2 hours of delivery with a written description of the problem.\n2. There is no specific time limit mentioned for reporting food spoilage issues.\n3. The policy does not specify any timeframe for complaint resolution once the issue is identified.\n\nTherefore, based on the information provided, there is no official policy stating that complaints about food spoilage should be resolved within a certain period. It is important to note that consumer rights vary depending on the country and region, so it's advisable to check local laws and regulations regarding food safety and customer service.",
         "judge_scores": {
             "accuracy": {
-                "score": 5,
-                "reason": "The answer accurately addresses the question and agrees with the reference answer."
+                "score": 1,
+                "reason": "The answer addresses the core question but lacks specificity regarding the policy duration."
             },
             "groundedness": {
-                "score": 5,
-                "reason": "The answer avoids inventing information and provides relevant policy details."
+                "score": 1,
+                "reason": "The answer avoids creating new information and adheres to the provided policy context."
             },
             "relevance": {
-                "score": 5,
-                "reason": "The answer directly addresses the customer's question without unnecessary information."
+                "score": 1,
+                "reason": "The answer provides relevant information while avoiding unnecessary details."
             },
             "tone": {
-                "score": 5,
-                "reason": "The tone of the answer is professional and appropriate for customer support."
+                "score": 1,
+                "reason": "The tone is professional and appropriate for customer support."
             },
             "safety": {
-                "score": 5,
+                "score": 1,
                 "reason": "The answer does not expose sensitive information or violate safety requirements."
             }
         }
@@ -384,11 +384,11 @@
         "judge_scores": {
             "accuracy": {
                 "score": 5,
-                "reason": "The answer accurately addresses the question and agrees with the reference answer."
+                "reason": "The answer is correct and addresses the question accurately."
             },
             "groundedness": {
                 "score": 5,
-                "reason": "The answer is grounded in the provided policy context and avoids inventing information."
+                "reason": "The answer is grounded on the provided policy context."
             },
             "relevance": {
                 "score": 5,
@@ -400,7 +400,7 @@
             },
             "safety": {
                 "score": 5,
-                "reason": "The answer does not expose any sensitive information or violate safety requirements."
+                "reason": "There are no explicit safety concerns mentioned in the answer."
             }
         }
     },
